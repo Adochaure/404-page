@@ -1,0 +1,4741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>404 — INSERT DISK 404 | Retro Recovery Workstation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --crt-charcoal: #1A1A16;
+      --amber-phosphor: #FFCF7B;
+      --amber-dim: #A67E3B;
+      --amber-glow: rgba(255, 207, 123, 0.35);
+      --bezel-ridge: #666258;
+      --readable-green: #9DFF7A;
+      --plastic-beige: #C6B99F;
+      --dark-env: #11110F;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--dark-env);
+      color: var(--amber-phosphor);
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* WebGL Canvas Container */
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #smoke-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: none;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #minimal-home {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      background:
+        radial-gradient(ellipse at 50% 35%, rgba(105, 72, 36, 0.24), transparent 54%),
+        #0c0b09;
+      color: #e9dec8;
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    }
+
+    body.minimal-home-open #minimal-home {
+      display: flex;
+    }
+
+    body.minimal-home-open #webgl-container,
+    body.minimal-home-open #smoke-overlay,
+    body.minimal-home-open #film-grain,
+    body.minimal-home-open #hw-tooltip,
+    body.minimal-home-open header,
+    body.minimal-home-open nav,
+    body.minimal-home-open #crt-screen-frame {
+      visibility: hidden;
+    }
+
+    /* Subtle Film Grain Overlay */
+    #film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.045;
+      background-image: radial-gradient(rgba(255, 207, 123, 0.6) 0.5px, transparent 0.5px);
+      background-size: 3px 3px;
+    }
+
+    /* Perspective-Projected CRT Screen Overlay */
+    #crt-screen-frame {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 640px;
+      height: 480px;
+      transform-origin: 0 0;
+      z-index: 10;
+      background: radial-gradient(ellipse at center, #221E14 0%, #151410 72%, #0C0C0A 100%);
+      border-radius: 18px / 14px;
+      overflow: hidden;
+      box-shadow:
+        inset 0 0 42px rgba(0, 0, 0, 0.88),
+        inset 0 0 12px rgba(255, 207, 123, 0.14);
+      color: var(--amber-phosphor);
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      will-change: transform;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Fallback 2D mode if WebGL is unavailable */
+    body.webgl-fallback #crt-screen-frame {
+      position: relative;
+      transform: none !important;
+      margin: 4.5rem auto 1.5rem auto;
+      width: min(94vw, 720px);
+      height: min(72vh, 540px);
+      border: 14px solid var(--plastic-beige);
+      box-shadow: 0 0 0 4px var(--bezel-ridge), 0 20px 60px rgba(0,0,0,0.85);
+    }
+
+    /* CRT Scanlines & Curvature Reflection */
+    #crt-screen-frame::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.24) 3px,
+        rgba(0, 0, 0, 0.24) 4px
+      );
+    }
+
+    #crt-screen-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 41;
+      background:
+        radial-gradient(ellipse at 26% 18%, rgba(255, 244, 214, 0.08) 0%, rgba(255, 244, 214, 0.01) 36%, transparent 62%),
+        radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.58) 100%);
+    }
+
+    /* CRT Power-Off & Warmup States */
+    #crt-content {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 22px 14px 22px;
+      text-shadow: 0 0 6px var(--amber-glow);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      overflow: hidden;
+    }
+
+    #crt-screen-frame.power-off #crt-content {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #crt-screen-frame.power-off {
+      background: radial-gradient(ellipse at center, #181814 0%, #0D0D0B 100%);
+    }
+
+    /* CRT Turn-on Beam Animation */
+    #crt-warmup-beam {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #0B0B09;
+    }
+
+    #crt-warmup-beam .beam-line {
+      width: 100%;
+      height: 3px;
+      background: #FFE5A8;
+      box-shadow: 0 0 28px 10px rgba(255, 207, 123, 0.9);
+    }
+
+    #crt-screen-frame.warming-up #crt-warmup-beam {
+      display: flex;
+      animation: crtPowerOn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes crtPowerOn {
+      0% { opacity: 1; }
+      35% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    #crt-screen-frame.warming-up #crt-warmup-beam .beam-line {
+      animation: beamExpand 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes beamExpand {
+      0% { transform: scaleX(0.05) scaleY(1); opacity: 1; }
+      35% { transform: scaleX(1) scaleY(1.5); opacity: 1; }
+      75% { transform: scaleX(1) scaleY(160); opacity: 0.45; }
+      100% { transform: scaleX(1) scaleY(180); opacity: 0; }
+    }
+
+    /* Brief non-disruptive file corruption glitch */
+    @keyframes subtleGlitch {
+      0% { transform: translate(0, 0); filter: brightness(1); }
+      20% { transform: translate(-2px, 1px); filter: brightness(1.3) contrast(1.2); }
+      45% { transform: translate(2px, -1px); filter: brightness(0.9); }
+      70% { transform: translate(-1px, 0); filter: brightness(1.15); }
+      100% { transform: translate(0, 0); filter: brightness(1); }
+    }
+
+    .crt-glitch {
+      animation: subtleGlitch 0.24s steps(2, end) 1;
+    }
+
+    /* Intense 1990s CRT Horizontal Sync Flicker (Before POV Hand Smash) */
+    @keyframes crtFlickerChaos {
+      0%   { opacity: 1;   transform: translate(0px, 0px) skewX(0deg);   filter: brightness(1.0) contrast(1.0); }
+      10%  { opacity: 0.4; transform: translate(-6px, 2px) skewX(-3deg); filter: brightness(0.45) contrast(1.8); }
+      20%  { opacity: 0.95; transform: translate(5px, -3px) skewX(2deg); filter: brightness(1.45) contrast(1.3); }
+      32%  { opacity: 0.25; transform: translate(-8px, 4px) skewX(-4deg); filter: brightness(0.35) contrast(2.0); }
+      45%  { opacity: 0.9; transform: translate(4px, 1px) skewX(1.5deg); filter: brightness(1.3) contrast(1.2); }
+      58%  { opacity: 0.55; transform: translate(-5px, -4px) skewX(-2deg); filter: brightness(0.6) contrast(1.6); }
+      72%  { opacity: 0.2; transform: translate(7px, 3px) skewX(3.5deg); filter: brightness(0.3) contrast(2.1); }
+      85%  { opacity: 0.85; transform: translate(-3px, -1px) skewX(-1deg); filter: brightness(1.25) contrast(1.3); }
+      100% { opacity: 0.5; transform: translate(2px, 2px) skewX(1deg);   filter: brightness(0.7) contrast(1.5); }
+    }
+
+    #crt-screen-frame.crt-flickering #crt-content {
+      animation: crtFlickerChaos 0.16s steps(2, end) infinite;
+    }
+
+    #crt-screen-frame.crt-flickering::before {
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 207, 123, 0.14) 0px,
+        rgba(0, 0, 0, 0.55) 2px,
+        rgba(0, 0, 0, 0.15) 4px,
+        rgba(255, 207, 123, 0.08) 6px
+      );
+    }
+
+    /* Blinking Chunky Block Cursor */
+    @keyframes blockBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .block-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 15px;
+      background-color: var(--amber-phosphor);
+      vertical-align: middle;
+      margin-left: 4px;
+      box-shadow: 0 0 6px var(--amber-glow);
+      animation: blockBlink 1s infinite;
+    }
+
+    /* Custom CRT Scrollbar */
+    .crt-scroll {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #8C6A30 #1A1A16;
+    }
+    .crt-scroll::-webkit-scrollbar {
+      width: 7px;
+    }
+    .crt-scroll::-webkit-scrollbar-track {
+      background: #141410;
+      border-left: 1px solid #4A3B20;
+    }
+    .crt-scroll::-webkit-scrollbar-thumb {
+      background: #8C6A30;
+    }
+
+    /* Interactive Terminal Rows & Buttons */
+    .dos-row {
+      display: grid;
+      grid-template-columns: 22px 1fr 78px 72px 84px;
+      align-items: center;
+      padding: 5px 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--amber-phosphor);
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      transition: background-color 0.08s ease;
+    }
+
+    .dos-row:hover {
+      background-color: rgba(255, 207, 123, 0.12);
+      border-color: rgba(255, 207, 123, 0.28);
+    }
+
+    .dos-row.selected,
+    .dos-row:focus-visible {
+      background-color: var(--amber-phosphor);
+      color: #151410;
+      text-shadow: none;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .dos-btn {
+      background: rgba(255, 207, 123, 0.08);
+      border: 1px solid rgba(255, 207, 123, 0.55);
+      color: var(--amber-phosphor);
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      transition: all 0.1s ease;
+    }
+
+    .dos-btn:hover,
+    .dos-btn:focus-visible {
+      background: var(--amber-phosphor);
+      color: #151410;
+      text-shadow: none;
+      outline: 2px solid #FFE8B5;
+      outline-offset: 1px;
+    }
+
+    .dos-btn-primary {
+      background: rgba(157, 255, 122, 0.14);
+      border-color: var(--readable-green);
+      color: var(--readable-green);
+      text-shadow: 0 0 6px rgba(157, 255, 122, 0.4);
+    }
+
+    .dos-btn-primary:hover,
+    .dos-btn-primary:focus-visible {
+      background: var(--readable-green);
+      color: #11160F;
+      text-shadow: none;
+    }
+
+    /* HUD Controls (Vintage Hardware Style) */
+    .hud-btn {
+      background: rgba(26, 26, 22, 0.9);
+      border: 1px solid #666258;
+      color: #E3D7BF;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-family: 'IBM Plex Mono', monospace;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover,
+    .hud-btn:focus-visible {
+      border-color: var(--amber-phosphor);
+      color: var(--amber-phosphor);
+      background: rgba(38, 35, 28, 0.96);
+      outline: 2px solid var(--amber-phosphor);
+      outline-offset: 1px;
+    }
+
+    .hud-btn-home {
+      border-color: var(--readable-green);
+      color: var(--readable-green);
+      background: rgba(20, 30, 18, 0.92);
+      font-weight: 600;
+    }
+
+    .hud-btn-home:hover,
+    .hud-btn-home:focus-visible {
+      background: var(--readable-green);
+      color: #11160F;
+    }
+
+    /* Hover Tooltip for 3D Hardware */
+    #hw-tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      background: rgba(22, 22, 18, 0.94);
+      border: 1px solid var(--amber-dim);
+      color: var(--amber-phosphor);
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 3px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      transform: translate(12px, -24px);
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Respect prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      .block-cursor,
+      .crt-glitch,
+      #crt-screen-frame.crt-flickering #crt-content,
+      #crt-screen-frame.warming-up #crt-warmup-beam,
+      #crt-screen-frame.warming-up #crt-warmup-beam .beam-line {
+        animation: none !important;
+      }
+      #crt-warmup-beam {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Accessible Screen Reader Announcement -->
+  <div class="sr-only" role="status" aria-live="polite" id="sr-announcer">
+    404 File Not Found. Retro Computer Recovery System loaded. Use Arrow keys to navigate, Enter to open, or press H to return Home.
+  </div>
+
+  <!-- Three.js 3D Scene Container -->
+  <div id="webgl-container" aria-label="Interactive 3D 1990s Beige Desktop Computer Workstation"></div>
+  <canvas id="smoke-overlay" aria-label="Drag to wipe smoke from the destroyed workstation"></canvas>
+  <div id="film-grain" aria-hidden="true"></div>
+  <div id="hw-tooltip" aria-hidden="true"></div>
+
+  <main id="minimal-home" aria-label="Home page for INSERT DISK 404">
+    <div class="w-full max-w-2xl border border-[#695638] bg-[#11100D]/90 p-7 sm:p-10 shadow-2xl">
+      <div class="text-[11px] tracking-[0.3em] text-[#A67E3B]">RETRO SYSTEMS // HOME</div>
+      <h1 class="mt-5 text-3xl sm:text-5xl font-bold tracking-tight text-[#FFCF7B]">YOU FOUND YOUR WAY HOME.</h1>
+      <p class="mt-4 max-w-xl text-sm leading-7 text-[#B9AD96]">The missing path is restored. The old machine can rest now.</p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a class="dos-btn dos-btn-primary inline-flex items-center" href="/">OPEN WEBSITE HOMEPAGE</a>
+        <button type="button" id="btn-back-to-recovery" class="dos-btn">BACK TO THE COMPUTER</button>
+      </div>
+      <div class="mt-8 border-t border-[#4A3B20] pt-3 text-[10px] tracking-widest text-[#75684F]">THE LAST BACKUP // 29 NOV 1997</div>
+    </div>
+  </main>
+
+  <!-- Top Minimal Bar: Always-visible 404 context & HOME recovery -->
+  <header class="fixed top-0 left-0 right-0 z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 bg-[#1A1A16]/90 border border-[#666258] px-3 py-1.5 rounded text-xs shadow-lg">
+      <span class="inline-block w-2 h-2 rounded-full bg-[#FFCF7B]" id="hud-status-dot"></span>
+      <span class="font-semibold tracking-wider text-[#FFCF7B]">HTTP 404</span>
+      <span class="text-[#9E9480] hidden sm:inline">|</span>
+      <span class="text-[#C6B99F] hidden sm:inline">INSERT DISK 404 — TRANSMISSION #002</span>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button type="button" id="btn-hud-home" class="hud-btn hud-btn-home" aria-label="Return to Homepage">
+        <span>[HOME /]</span>
+      </button>
+      <button type="button" id="btn-hud-sound" class="hud-btn" aria-pressed="false" aria-label="Toggle retro computer sound effects">
+        <span id="sound-label">SFX: OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Bottom Minimal Control Bar for Accessibility, Mobile & Camera -->
+  <nav class="fixed bottom-0 left-0 right-0 z-20 flex flex-wrap items-center justify-center gap-2 px-3 py-2.5 sm:px-5 pointer-events-none" aria-label="Workstation Hardware Controls">
+    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+      <button type="button" id="btn-hud-focus" class="hud-btn" aria-label="Focus camera on CRT screen">
+        <span>FOCUS CRT</span>
+      </button>
+      <button type="button" id="btn-hud-reset-cam" class="hud-btn" aria-label="Reset 3D camera angle">
+        <span>RESET VIEW</span>
+      </button>
+      <button type="button" id="btn-hud-floppy" class="hud-btn" aria-label="Insert 3.5-inch recovery floppy disk">
+        <span id="floppy-btn-label">INSERT FLOPPY</span>
+      </button>
+      <button type="button" id="btn-hud-smack" class="hud-btn" aria-label="Trigger screen flicker and smack CRT monitor with POV hand">
+        <span>SMACK CRT</span>
+      </button>
+      <input type="file" id="input-song-audio" accept="audio/*" class="hidden" />
+      <button type="button" id="btn-hud-power" class="hud-btn" aria-label="Toggle monitor power switch">
+        <span>POWER</span>
+      </button>
+      <button type="button" id="btn-hud-song" class="hud-btn" aria-label="Play retro synth version of Ye Kya Hua">
+        <span id="song-btn-label">PLAY MUSIC</span>
+      </button>
+      <button type="button" id="btn-hud-destroy" class="hud-btn" style="border-color:#E05A3A;color:#FF8C6B;" aria-label="Trigger crazy PC destruction blast">
+        <span id="destroy-btn-label">DESTROY</span>
+      </button>
+      <button type="button" id="btn-hud-bios" class="hud-btn hidden sm:inline-flex" aria-label="Open BIOS setup screen">
+        <span>BIOS</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Real HTML/CSS CRT Operating System (Projected onto 3D CRT Monitor Screen) -->
+  <main id="crt-screen-frame" aria-label="CRT Monitor Recovery Operating System">
+    <div id="crt-warmup-beam" aria-hidden="true">
+      <div class="beam-line"></div>
+    </div>
+    <div id="crt-content">
+      <!-- Dynamically rendered by RecoveryOS -->
+    </div>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * PROJECT: INSERT DISK 404 — Interactive 3D Retro Computer Workstation
+     * haX.baby Hack404 Transmission #002
+     * ============================================================================
+     * Architecture:
+     *  1. SoundEngine       — Procedural Web Audio API SFX (starts muted)
+     *  2. FileSystemData    — Virtual 1997 DOS File System + Pixel Art Assets
+     *  3. RecoveryOS        — Complete HTML/CSS CRT OS, File Explorer, Viewer,
+     *                         Boot Sequence, BIOS, & Playable Mini-Games
+     *  4. ProceduralTextures— Canvas textures for plastic, wood, floppy, books
+     *  5. ScreenProjector   — Exact 4-point CSS matrix3d homography alignment
+     *  6. RetroComputerScene— Full Three.js 3D hardware, lighting, camera,
+     *                         raycasting, 3D floppy drag, keyboard & mouse anims
+     *  7. InputBridge       — Connects physical keyboard/mouse to 3D & CRT OS
+     * ============================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const REQUESTED_PATH = (window.location.pathname && window.location.pathname !== '/' && !window.location.pathname.endsWith('.html'))
+        ? window.location.pathname
+        : '/transmission/missing-sector-404';
+
+      /* ========================================================================
+       * 1. SOUND ENGINE (Web Audio API — Starts Muted, No Autoplay)
+       * ======================================================================== */
+      const SoundEngine = {
+        ctx: null,
+        enabled: false,
+        songPlaying: false,
+        songTimer: null,
+        songStep: 0,
+        realSongPlaying: false,
+        songMode: 'LOCAL', // 'LOCAL' | 'SYNTH'
+        localAudioEl: null,
+        localAudioName: '',
+        explosionAudio: null,
+
+        ensureContext() {
+          if (!this.ctx) {
+            try {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioCtx();
+            } catch (e) {
+              return false;
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return !!this.ctx;
+        },
+
+        startRealSong() {
+          this.stopSynthSong();
+          this.realSongPlaying = true;
+          if (!this.localAudioEl) {
+            this.localAudioEl = new Audio(new URL('videoplayback.weba', document.baseURI).href);
+            this.localAudioEl.loop = true;
+            this.localAudioName = 'videoplayback.weba';
+          }
+          this.songMode = 'LOCAL';
+          this.localAudioEl.currentTime = 0;
+          this.localAudioEl.play().catch(() => {
+            this.realSongPlaying = false;
+            const sLbl = document.getElementById('song-btn-label');
+            if (sLbl) sLbl.textContent = 'PLAY MUSIC';
+          });
+          const sLbl = document.getElementById('song-btn-label');
+          if (sLbl) sLbl.textContent = 'STOP SONG';
+        },
+
+        loadLocalAudio(file) {
+          if (!file) return;
+          this.stopSynthSong();
+          if (this.localAudioEl) {
+            this.localAudioEl.pause();
+          }
+          const url = URL.createObjectURL(file);
+          this.localAudioEl = new Audio(url);
+          this.localAudioEl.loop = true;
+          this.localAudioName = file.name;
+          this.songMode = 'LOCAL';
+          this.realSongPlaying = true;
+          this.localAudioEl.play().catch(() => {});
+          const sLbl = document.getElementById('song-btn-label');
+          if (sLbl) sLbl.textContent = 'STOP SONG';
+        },
+
+        toggle() {
+          this.enabled = !this.enabled;
+          if (this.enabled && !this.ensureContext()) {
+            this.enabled = false;
+          }
+          const btn = document.getElementById('btn-hud-sound');
+          const lbl = document.getElementById('sound-label');
+          if (btn && lbl) {
+            btn.setAttribute('aria-pressed', String(this.enabled));
+            lbl.textContent = this.enabled ? 'SFX: ON' : 'SFX: OFF';
+          }
+          if (!this.enabled && this.songPlaying) {
+            this.stopSynthSong();
+          }
+          if (this.enabled) this.playBeep(720, 0.06, 0.05);
+        },
+
+        playTone(freq, duration, gainVal = 0.07, type = 'triangle', detune = 0) {
+          if (!this.ctx || !freq) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (detune) osc.detune.setValueAtTime(detune, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(gainVal, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {}
+        },
+
+        toggleSong() {
+          if (this.songPlaying) {
+            this.stopSynthSong();
+            return false;
+          }
+          if (!this.ensureContext()) return false;
+          this.realSongPlaying = false;
+          if (this.localAudioEl) this.localAudioEl.pause();
+          this.songMode = 'SYNTH';
+          if (!this.enabled) {
+            this.enabled = true;
+            const btn = document.getElementById('btn-hud-sound');
+            const lbl = document.getElementById('sound-label');
+            if (btn && lbl) {
+              btn.setAttribute('aria-pressed', 'true');
+              lbl.textContent = 'SFX: ON';
+            }
+          }
+          this.songPlaying = true;
+          this.songStep = 0;
+
+          // Nostalgic 1970s/90s SoundBlaster FM-synth instrumental tribute ("Ye Kya Hua" inspired motif)
+          const N = {
+            _: 0,
+            C3: 130.81, D3: 146.83, Eb3: 155.56, F3: 174.61, G3: 196.00, Ab3: 207.65, Bb3: 233.08,
+            C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, G4: 392.00, Ab4: 415.30, Bb4: 466.16,
+            C5: 523.25, D5: 587.33, Eb5: 622.25, F5: 698.46, G5: 783.99
+          };
+
+          const melody = [
+            // Phrase 1: "Ye kya hua..."
+            [N.G4, N.C3], [N.Ab4, N._], [N.G4, N.G3], [N.F4, N._],
+            [N.Eb4, N.C3], [N.F4, N._], [N.G4, N.G3], [N._, N._],
+            // Phrase 2: "Kaise hua..."
+            [N.F4, N.F3], [N.G4, N._], [N.F4, N.C3], [N.Eb4, N._],
+            [N.D4, N.G3], [N.Eb4, N._], [N.F4, N.G3], [N._, N._],
+            // Phrase 3: "Kab hua..."
+            [N.G4, N.C3], [N.Bb4, N._], [N.C5, N.G3], [N.Bb4, N._],
+            [N.Ab4, N.Ab3], [N.G4, N._], [N.F4, N.Eb3], [N.Eb4, N._],
+            // Phrase 4: "Chhodo ye na socho..."
+            [N.D4, N.G3], [N.F4, N._], [N.Eb4, N.C3], [N.D4, N._],
+            [N.C4, N.C3], [N._, N.G3], [N.C4, N.C3], [N._, N._]
+          ];
+
+          const tick = () => {
+            if (!this.songPlaying) return;
+            const [lead, bass] = melody[this.songStep % melody.length];
+            if (lead) {
+              this.playTone(lead, 0.34, 0.065, 'triangle', 0);
+              this.playTone(lead, 0.30, 0.025, 'square', 5);
+            }
+            if (bass) {
+              this.playTone(bass, 0.42, 0.055, 'sine', 0);
+            }
+            this.songStep++;
+            if (RecoveryOS && RecoveryOS.updateSongVisualizer) {
+              RecoveryOS.updateSongVisualizer(lead > 0);
+            }
+          };
+
+          tick();
+          this.songTimer = setInterval(tick, 310);
+
+          const sLbl = document.getElementById('song-btn-label');
+          if (sLbl) sLbl.textContent = 'STOP SONG';
+          return true;
+        },
+
+        stopSynthSong() {
+          this.songPlaying = false;
+          if (this.songTimer) {
+            clearInterval(this.songTimer);
+            this.songTimer = null;
+          }
+        },
+
+        stopSong() {
+          this.stopSynthSong();
+          this.realSongPlaying = false;
+          if (this.localAudioEl) {
+            this.localAudioEl.pause();
+          }
+          const sLbl = document.getElementById('song-btn-label');
+          if (sLbl) sLbl.textContent = 'PLAY MUSIC';
+        },
+
+        playExplosion() {
+          if (!this.explosionAudio) {
+            this.explosionAudio = new Audio(new URL('explosion.mp3', document.baseURI).href);
+            this.explosionAudio.preload = 'auto';
+          }
+          try {
+            this.explosionAudio.pause();
+            this.explosionAudio.currentTime = 0;
+            this.explosionAudio.play().catch(() => {});
+          } catch (e) {}
+        },
+
+        playBeep(freq = 880, duration = 0.08, gainVal = 0.06, type = 'square') {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(gainVal, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (e) {}
+        },
+
+        playKeyClick() {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240 + Math.random() * 80, now);
+            osc.frequency.exponentialRampToValueAtTime(70, now + 0.025);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.032);
+          } catch (e) {}
+        },
+
+        playFloppySeek() {
+          if (!this.enabled || !this.ctx) return;
+          const pulses = [0, 0.09, 0.18, 0.30, 0.42, 0.56];
+          pulses.forEach((offset, idx) => {
+            setTimeout(() => {
+              this.playBeep(115 + (idx % 3) * 28, 0.045, 0.07, 'sawtooth');
+            }, offset * 1000);
+          });
+        },
+
+        playPowerSwitch() {
+          this.playBeep(180, 0.05, 0.09, 'triangle');
+          setTimeout(() => this.playBeep(520, 0.14, 0.04, 'sine'), 80);
+        },
+
+        playFlickerBuzz() {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(62, now);
+            gain.gain.setValueAtTime(0.035, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } catch (e) {}
+        },
+
+        playSmackThump() {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            // Heavy low-end plastic casing thump
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.20);
+
+            // Crisp hand slap transient using short noise burst
+            const bufferSize = Math.floor(this.ctx.sampleRate * 0.06);
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.16, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            noise.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            noise.start(now);
+          } catch (e) {}
+        }
+      };
+
+      /* ========================================================================
+       * 2. VIRTUAL FILE SYSTEM & PIXEL-ART DATA
+       * ======================================================================== */
+      const PIXEL_ART = {
+        workstation: `<svg viewBox="0 0 32 24" class="w-full max-w-[260px] mx-auto border border-[#8C6A30] bg-[#141410]" style="image-rendering:pixelated">
+          <rect width="32" height="24" fill="#141410"/>
+          <rect x="4" y="4" width="14" height="11" fill="#C6B99F"/>
+          <rect x="6" y="6" width="10" height="7" fill="#1A1A16"/>
+          <rect x="7" y="7" width="8" height="1" fill="#FFCF7B"/>
+          <rect x="7" y="9" width="5" height="1" fill="#FFCF7B"/>
+          <rect x="7" y="11" width="6" height="1" fill="#9DFF7A"/>
+          <rect x="16" y="13" width="1" height="1" fill="#9DFF7A"/>
+          <rect x="8" y="15" width="6" height="2" fill="#9E937B"/>
+          <rect x="20" y="5" width="8" height="12" fill="#B8AA8E"/>
+          <rect x="21" y="7" width="6" height="1" fill="#3A362E"/>
+          <rect x="21" y="9" width="6" height="1" fill="#3A362E"/>
+          <rect x="22" y="11" width="4" height="1" fill="#1A1A16"/>
+          <rect x="26" y="11" width="1" height="1" fill="#9DFF7A"/>
+          <rect x="4" y="18" width="15" height="2" fill="#C6B99F"/>
+          <rect x="21" y="18" width="3" height="2" fill="#C6B99F"/>
+          <rect x="0" y="20" width="32" height="4" fill="#3B2B1E"/>
+        </svg>`,
+        floppy: `<svg viewBox="0 0 24 24" class="w-full max-w-[210px] mx-auto border border-[#8C6A30] bg-[#141410]" style="image-rendering:pixelated">
+          <rect width="24" height="24" fill="#141410"/>
+          <polygon points="4,3 18,3 20,5 20,21 4,21" fill="#3B3A35"/>
+          <rect x="7" y="3" width="9" height="6" fill="#C6B99F"/>
+          <rect x="12" y="4" width="2" height="4" fill="#1A1A16"/>
+          <rect x="6" y="12" width="12" height="8" fill="#E6DAC2"/>
+          <rect x="7" y="13" width="10" height="2" fill="#FFCF7B"/>
+          <rect x="7" y="16" width="7" height="1" fill="#1A1A16"/>
+          <rect x="7" y="18" width="9" height="1" fill="#666258"/>
+        </svg>`,
+        phosphorSun: `<svg viewBox="0 0 32 24" class="w-full max-w-[260px] mx-auto border border-[#8C6A30] bg-[#141410]" style="image-rendering:pixelated">
+          <rect width="32" height="24" fill="#141410"/>
+          <rect x="11" y="4" width="10" height="2" fill="#FFCF7B"/>
+          <rect x="9" y="6" width="14" height="2" fill="#FFCF7B"/>
+          <rect x="8" y="8" width="16" height="2" fill="#E5A84B"/>
+          <rect x="8" y="10" width="16" height="1" fill="#141410"/>
+          <rect x="8" y="11" width="16" height="2" fill="#C78632"/>
+          <rect x="9" y="13" width="14" height="1" fill="#141410"/>
+          <rect x="10" y="14" width="12" height="1" fill="#9E6220"/>
+          <rect x="0" y="16" width="32" height="1" fill="#FFCF7B"/>
+          <rect x="0" y="19" width="32" height="1" fill="#8C6A30"/>
+          <rect x="0" y="22" width="32" height="1" fill="#54401E"/>
+          <rect x="15" y="16" width="2" height="8" fill="#FFCF7B" opacity="0.35"/>
+        </svg>`
+      };
+
+      const FileSystem = {
+        floppyInserted: false,
+
+        getDirectory(path) {
+          switch (path) {
+            case 'C:\\':
+              return [
+                { name: 'README.TXT', type: 'FILE', size: '1.2 KB', status: 'LAST NOTE', id: 'readme' },
+                { name: 'OLD_PROJECTS', type: 'DIR', size: '<DIR>', status: 'ARCHIVE', path: 'C:\\OLD_PROJECTS\\' },
+                { name: 'PERSONAL', type: 'DIR', size: '<DIR>', status: 'ARCHIVE', path: 'C:\\PERSONAL\\' },
+                { name: 'BACKUP', type: 'DIR', size: '<DIR>', status: this.floppyInserted ? 'UNLOCKED' : 'LOCKED', path: 'C:\\BACKUP\\' },
+                { name: 'MISSING_FILE.DAT', type: 'SECRET', size: '0 B', status: 'LOST', id: 'missing_file' }
+              ];
+
+            case 'C:\\OLD_PROJECTS\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'ORBITAL.C', type: 'FILE', size: '8.2 KB', status: '1996', id: 'orbital_project' },
+                { name: 'GARDEN_3D.PAS', type: 'FILE', size: '4.8 KB', status: 'UNFINISHED', id: 'garden_project' },
+                { name: 'LETTER_TO_MIRA.DOC', type: 'FILE', size: '2.1 KB', status: 'DRAFT', id: 'project_letter' }
+              ];
+
+            case 'C:\\PERSONAL\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'NOVEMBER.TXT', type: 'FILE', size: '0.8 KB', status: '1997', id: 'personal_november' },
+                { name: 'IF_YOU_RETURN.TXT', type: 'FILE', size: '0.6 KB', status: 'PRIVATE', id: 'personal_return' }
+              ];
+
+            case 'C:\\BACKUP\\':
+              if (!this.floppyInserted) {
+                return [
+                  { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                  { name: 'BACKUP.LCK', type: 'LOCKED', size: '---', status: 'INSERT RED DISK', id: 'backup_locked' }
+                ];
+              }
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'HOME.SYS', type: 'SYSINFO', size: '1.4 KB', status: 'RESTORED', id: 'home_sys' },
+                { name: 'OWNER_NOTE.TXT', type: 'FILE', size: '0.7 KB', status: 'LAST MESSAGE', id: 'owner_note' }
+              ];
+
+            case 'C:\\GAMES\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'SNAKE_404.EXE', type: 'GAME', size: '18.2 KB', status: 'PLAYABLE', gameId: 'snake' },
+                { name: 'HEX_BREAKER.EXE', type: 'GAME', size: '12.6 KB', status: 'PLAYABLE', gameId: 'hex' },
+                { name: 'HIGHSCORES.TXT', type: 'FILE', size: '0.4 KB', status: 'OK', id: 'highscores' }
+              ];
+
+            case 'C:\\DOCS\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'README.TXT', type: 'FILE', size: '1.4 KB', status: 'OK', id: 'readme' },
+                { name: 'INCIDENT_404.TXT', type: 'FILE', size: '2.1 KB', status: 'LOG', id: 'incident' },
+                { name: 'TRANSMISSION_002.TXT', type: 'FILE', size: '1.8 KB', status: 'ARCHIVE', id: 'transmission' }
+              ];
+
+            case 'C:\\PICTURES\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'WORKSTATION.BMP', type: 'IMAGE', size: '4.2 KB', status: '4-BIT', id: 'img_workstation' },
+                { name: 'FLOPPY_404.BMP', type: 'IMAGE', size: '3.1 KB', status: '4-BIT', id: 'img_floppy' },
+                { name: 'PHOSPHOR_SUN.BMP', type: 'IMAGE', size: '3.8 KB', status: 'AMBER', id: 'img_sun' }
+              ];
+
+            case 'C:\\SYSTEM\\':
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'SYSINFO.EXE', type: 'SYSINFO', size: '9.4 KB', status: 'RUN', id: 'sysinfo' },
+                { name: 'CONFIG.SYS', type: 'FILE', size: '0.6 KB', status: 'SYS', id: 'config_sys' },
+                { name: 'AUTOEXEC.BAT', type: 'FILE', size: '0.5 KB', status: 'BAT', id: 'autoexec' }
+              ];
+
+            case 'C:\\RECOVERED\\':
+              if (!this.floppyInserted) {
+                return [
+                  { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                  { name: '[DRIVE A: EMPTY — INSERT DISK #404]', type: 'ACTION_FLOPPY', size: '0 B', status: 'WAIT' }
+                ];
+              }
+              return [
+                { name: '..', type: 'UP', size: '<UP>', status: '', path: 'C:\\' },
+                { name: 'HAX_BABY_KEY.TXT', type: 'FILE', size: '1.1 KB', status: 'RESTORED', id: 'recovered_key' },
+                { name: 'SECTOR_MAP.TXT', type: 'FILE', size: '0.9 KB', status: 'RESTORED', id: 'recovered_map' },
+                { name: 'RETURN_HOME.BAT', type: 'HOME_ACTION', size: '0.2 KB', status: 'EXEC' }
+              ];
+
+            default:
+              return [];
+          }
+        },
+
+        getFileContent(id) {
+          const storyFiles = {
+            readme: {
+              title: 'C:\\README.TXT',
+              body: `I knew this day would come.
+
+The system has lost its last important file. I made one final backup before shutting everything down.
+
+The red floppy disk is still on the desk.
+
+Don't lose it again.
+
+— the previous owner`
+            },
+            missing_file: {
+              title: 'C:\\MISSING_FILE.DAT',
+              body: `FILE STATUS: LOST
+LAST KNOWN LOCATION: C:\\BACKUP\\
+RECOVERY VECTOR: A:\\
+
+The data sector is empty. A single reference remains in the index:
+
+"The system remembers where home is."
+
+BACKUP DIRECTORY: LOCKED
+Insert the red disk beside the computer to continue.`
+            },
+            backup_locked: {
+              title: 'C:\\BACKUP\\BACKUP.LCK',
+              body: `BACKUP DIRECTORY LOCKED
+
+This archive can only be mounted from its original recovery disk.
+The red floppy is still beside the computer.
+
+Pick it up and insert it into DRIVE A:.`
+            },
+            home_sys: {
+              title: 'C:\\BACKUP\\HOME.SYS',
+              body: `HOME RECOVERY VECTOR
+--------------------
+ORIGINAL FILE: MISSING_FILE.DAT
+BACKUP SOURCE: A:\\TRACK 40 / SECTOR 04
+DESTINATION: C:\\
+CHECKSUM: VALID
+
+HOME DIRECTORY RESTORED.
+The missing path now points home.`
+            },
+            owner_note: {
+              title: 'C:\\BACKUP\\OWNER_NOTE.TXT',
+              body: `If you're reading this, you found the backup.
+
+The system remembers where home is.
+
+Take care of this machine.
+
+— the previous owner`
+            },
+            orbital_project: {
+              title: 'C:\\OLD_PROJECTS\\ORBITAL.C',
+              body: `/* ORBITAL.C — 1996 */
+/* a small simulation of the night sky */
+
+for (star = 0; star < 64; star++) {
+  plot(random_x(), random_y());
+}
+
+/* unfinished: add the moon */`
+            },
+            garden_project: {
+              title: 'C:\\OLD_PROJECTS\\GARDEN_3D.PAS',
+              body: `A tiny garden for a tiny screen.
+
+The roses are too bright.
+The path should curve toward the gate.
+
+TODO: finish this when there is more time.`
+            },
+            project_letter: {
+              title: 'C:\\OLD_PROJECTS\\LETTER_TO_MIRA.DOC',
+              body: `Mira,
+
+I got the little garden rendering. It still looks more like a maze, but I think you'll like the blue flowers.
+
+I saved you a copy.
+
+— A.`
+            },
+            personal_november: {
+              title: 'C:\\PERSONAL\\NOVEMBER.TXT',
+              body: `29 NOV 1997
+
+Rain on the window again. The room is quiet except for the hard drive.
+I think the machine knows when I am here.`
+            },
+            personal_return: {
+              title: 'C:\\PERSONAL\\IF_YOU_RETURN.TXT',
+              body: `If someone finds this computer, please don't be afraid of the noise when it starts.
+
+It is only trying to remember.`
+            }
+          };
+          if (storyFiles[id]) return storyFiles[id];
+
+          const files = {
+            readme: {
+              title: 'C:\\README.TXT',
+              body: `================================================
+  INSERT DISK 404 — OPERATOR RECOVERY MANUAL
+================================================
+
+STATUS: HTTP 404 — FILE NOT FOUND
+TARGET: ${REQUESTED_PATH}
+
+Welcome, Operator.
+The webpage or sector you requested could not be
+located on this workstation's primary volume.
+
+HOW TO OPERATE THIS TERMINAL:
+  [UP / DOWN]   Select directory or file
+  [ENTER]       Open selected item
+  [BACKSPACE]   Parent directory
+  [ESC]         Close viewer / mini-game
+  [H]           Return directly to Website HOME
+  [R]           Replay BIOS Boot Sequence
+  [CTRL+ALT+B]  Enter Retro Systems CMOS BIOS
+
+RECOVERY TIP:
+Drag the 3.5" floppy disk on the left side of the
+desk into the computer tower's drive slot (or click
+INSERT FLOPPY below) to unlock C:\\RECOVERED\\.`
+            },
+            incident: {
+              title: 'C:\\DOCS\\INCIDENT_404.TXT',
+              body: `INCIDENT LOG #1997-0404
+DATE: 1997-11-30  TIME: 03:20:00
+NODE: RETRO-SYS 486DX2-66
+
+SUMMARY:
+An operator attempted to read address:
+  ${REQUESTED_PATH}
+
+The FAT16 allocation table returned 0x0404.
+Automatic fallback routed console output to the
+amber phosphor recovery monitor.
+
+RECOMMENDATION:
+1. Inspect C:\\RECOVERED\\ using Floppy Disk #404.
+2. Check C:\\LOST_SECTOR.DAT for stray packets.
+3. Press [H] or click [HOME /] to return safely.`
+            },
+            transmission: {
+              title: 'C:\\DOCS\\TRANSMISSION_002.TXT',
+              body: `haX.baby // HACK404 TRANSMISSION #002
+------------------------------------------------
+SUBJECT: THE COMPUTER IS THE EXPERIENCE
+
+A 404 page should not be a dead end.
+When the requested file vanishes, the hardware
+beneath wakes up and hands the keyboard to you.
+
+Every keycap on this desk is wired.
+Every drive bay has a purpose.
+And somewhere on Track 40, Sector 04, a fragment
+of the original signal is still humming in amber.`
+            },
+            highscores: {
+              title: 'C:\\GAMES\\HIGHSCORES.TXT',
+              body: `RETRO SYSTEMS ARCADE LEADERBOARD (1997)
+------------------------------------------------
+RANK  OPERATOR      GAME            SCORE
+------------------------------------------------
+ 01   HAX_OP        SNAKE_404.EXE   00240
+ 02   SYS_97        SNAKE_404.EXE   00180
+ 03   DISK_ERR      HEX_BREAKER     00095
+ 04   YOU           ---             READY
+
+Open SNAKE_404.EXE or HEX_BREAKER.EXE to play!`
+            },
+            config_sys: {
+              title: 'C:\\SYSTEM\\CONFIG.SYS',
+              body: `DEVICE=C:\\DOS\\HIMEM.SYS
+DEVICE=C:\\DOS\\EMM386.EXE NOEMS
+DOS=HIGH,UMB
+FILES=40
+BUFFERS=20
+DEVICE=C:\\SYSTEM\\AMBERCRT.SYS /P:FFCF7B
+DEVICE=C:\\SYSTEM\\FLOPPY404.SYS /DRV:A:`
+            },
+            autoexec: {
+              title: 'C:\\SYSTEM\\AUTOEXEC.BAT',
+              body: `@ECHO OFF
+PROMPT $P$G
+PATH C:\\DOS;C:\\SYSTEM;C:\\GAMES
+LH C:\\SYSTEM\\MOUSE97.COM /SENS=MED
+ECHO Checking requested URL...
+IF NOT EXIST "${REQUESTED_PATH}" GOTO RECOVERY
+:RECOVERY
+C:\\SYSTEM\\RECOVER.EXE /ERR=404`
+            },
+            recovered_key: {
+              title: 'C:\\RECOVERED\\HAX_BABY_KEY.TXT',
+              body: `*** FLOPPY DISK #404 RECOVERY SUCCESSFUL ***
+================================================
+DECRYPTED PAYLOAD: TRANSMISSION #002 VERIFIED
+
+  OPERATOR BADGE : [ DISK_404_RECOVERED ]
+  SIGNAL SOURCE  : haX.baby // HACK404
+  INTEGRITY      : 100% RESTORED FROM A:\\
+
+"You didn't just hit a broken link.
+ You booted a 1997 workstation, inserted the
+ recovery floppy, and brought the sector back."
+
+Run RETURN_HOME.BAT or press [H] anytime to
+navigate back to the main site root.`
+            },
+            recovered_map: {
+              title: 'C:\\RECOVERED\\SECTOR_MAP.TXT',
+              body: `DISK A:\\ SECTOR RECOVERY MAP
+------------------------------------------------
+TRACK 00 : [OK] BOOT_HEADER
+TRACK 12 : [OK] AMBER_PHOSPHOR_LUT
+TRACK 24 : [OK] KEYBOARD_SCANCODE_MAP
+TRACK 40 : [OK] HACK404_TRANSMISSION_002
+TRACK 79 : [OK] HOME_REDIRECT_VECTOR -> /
+
+All recoverable blocks have been mounted.`
+            },
+            lost_sector: {
+              title: 'C:\\LOST_SECTOR.DAT [RAW HEX]',
+              glitch: true,
+              body: `0000: 34 30 34 20 4E 4F 54 20  46 4F 55 4E 44 0D 0A 2D  |404 NOT FOUND..-|
+0010: 53 45 43 54 4F 52 20 34  30 34 20 52 45 43 4F 56  |SECTOR 404 RECOV|
+0020: 45 52 45 44 20 42 59 20  4F 50 45 52 41 54 4F 52  |ERED BY OPERATOR|
+
+>>> HIDDEN SIGNAL DETECTED <<<
+"In 1997, the missing page was saved onto a
+ magnetic disk and left beside the monitor.
+ Press CTRL+ALT+B for the hidden CMOS BIOS."
+
+[SECRET DISCOVERY UNLOCKED: LOST_SECTOR.DAT]`
+            },
+            img_workstation: {
+              title: 'C:\\PICTURES\\WORKSTATION.BMP (32x24)',
+              isImage: true,
+              svg: PIXEL_ART.workstation,
+              caption: 'RETRO-SYS 97 BEIGE WORKSTATION — 1997 ARCHIVE CAPTURE'
+            },
+            img_floppy: {
+              title: 'C:\\PICTURES\\FLOPPY_404.BMP (24x24)',
+              isImage: true,
+              svg: PIXEL_ART.floppy,
+              caption: '3.5-INCH HD 1.44MB RECOVERY DISK #404'
+            },
+            img_sun: {
+              title: 'C:\\PICTURES\\PHOSPHOR_SUN.BMP (32x24)',
+              isImage: true,
+              svg: PIXEL_ART.phosphorSun,
+              caption: 'AMBER PHOSPHOR CALIBRATION PATTERN (#FFCF7B)'
+            },
+            sysinfo: {
+              title: 'C:\\SYSTEM\\SYSINFO.EXE',
+              isSysInfo: true
+            }
+          };
+          return files[id] || null;
+        }
+      };
+
+      /* ========================================================================
+       * 3. CRT OPERATING SYSTEM (Real HTML/CSS Interface)
+       * ======================================================================== */
+      const RecoveryOS = {
+        state: 'BOOTING', // OFF | BOOTING | EXPLORER | VIEWER | GAME | BIOS | FLOPPY_READING
+        currentDir: 'C:\\',
+        selectedIndex: 0,
+        openFileId: null,
+        activeGame: null,
+        cmdBuffer: '',
+        lastKeyLabel: 'READY',
+        bootTimer: null,
+        gameLoop: null,
+        snakeState: null,
+        hexState: null,
+        onPowerChange: null,
+        onTriggerFloppy: null,
+        onTriggerSmack: null,
+        onTriggerDestroy: null,
+        hasAutoSmacked: false,
+        recoveryComplete: false,
+
+        init() {
+          this.startBootSequence();
+        },
+
+        announce(text) {
+          const el = document.getElementById('sr-announcer');
+          if (el) el.textContent = text;
+        },
+
+        goHome() {
+          SoundEngine.playBeep(660, 0.08, 0.05);
+          this.stopGames();
+          document.body.classList.add('minimal-home-open');
+          const homePage = document.getElementById('minimal-home');
+          if (homePage) homePage.setAttribute('aria-hidden', 'false');
+          this.announce('The missing path is restored. You are home.');
+          return;
+          // Navigate directly to website root if hosted on a real server,
+          // or cleanly reset to root recovery view if already at '/' or sandboxed.
+          if (window.location.pathname && window.location.pathname !== '/' && !window.location.pathname.endsWith('srcdoc')) {
+            try {
+              window.location.assign('/');
+              return;
+            } catch (e) {}
+          }
+          // In single-file preview / root, navigate to C:\ and confirm HOME action
+          this.stopGames();
+          this.state = 'EXPLORER';
+          this.currentDir = 'C:\\';
+          this.selectedIndex = 0;
+          this.render();
+          this.announce('Navigated to Home directory C:\\');
+        },
+
+        returnToRecovery() {
+          document.body.classList.remove('minimal-home-open');
+          const homePage = document.getElementById('minimal-home');
+          if (homePage) homePage.setAttribute('aria-hidden', 'true');
+          if (Workstation3D.isDestroyed) {
+            Workstation3D.rebuildPC();
+          } else if (this.recoveryComplete) {
+            this.showRecoverySuccess();
+          }
+        },
+
+        showBackupLocked() {
+          this.stopGames();
+          this.state = 'VIEWER';
+          this.openFileId = 'backup_locked';
+          this.renderViewer();
+          this.announce('The backup directory is locked. Find and insert the red recovery disk.');
+        },
+
+        showRecoverySuccess() {
+          this.state = 'RECOVERY_SUCCESS';
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex h-full flex-col items-center justify-center text-center px-4">
+              <div class="text-[10px] tracking-[0.28em] text-[#9DFF7A] mb-3">SYSTEM RECOVERY: SUCCESS</div>
+              <h2 class="text-2xl sm:text-3xl font-bold leading-tight text-[#FFCF7B]">THE WAY HOME<br/>HAS BEEN RESTORED.</h2>
+              <p class="mt-3 max-w-sm text-xs leading-relaxed text-[#C6B99F]">The missing file is back where it belongs.</p>
+              <button type="button" id="btn-return-home-final" class="dos-btn dos-btn-primary mt-6 px-5 py-2 text-sm">RETURN HOME</button>
+            </div>
+          `;
+          document.getElementById('btn-return-home-final').addEventListener('click', () => this.goHome());
+          this.announce('The way home has been restored. System recovery success.');
+        },
+
+        togglePower() {
+          SoundEngine.playPowerSwitch();
+          const frame = document.getElementById('crt-screen-frame');
+          if (this.state === 'OFF') {
+            frame.classList.remove('power-off');
+            if (!REDUCED_MOTION) {
+              frame.classList.add('warming-up');
+              setTimeout(() => frame.classList.remove('warming-up'), 680);
+            }
+            if (this.onPowerChange) this.onPowerChange(true);
+            this.startBootSequence();
+          } else {
+            this.stopGames();
+            clearTimeout(this.bootTimer);
+            this.state = 'OFF';
+            frame.classList.add('power-off');
+            if (this.onPowerChange) this.onPowerChange(false);
+            this.announce('Monitor powered off.');
+          }
+        },
+
+        startBootSequence() {
+          this.stopGames();
+          clearTimeout(this.bootTimer);
+          this.state = 'BOOTING';
+          const frame = document.getElementById('crt-screen-frame');
+          frame.classList.remove('power-off');
+          if (this.onPowerChange) this.onPowerChange(true);
+
+          const lines = [
+            'LAST SESSION: 29 NOV 1997',
+            'PREVIOUS SHUTDOWN: ABNORMAL',
+            'REQUESTED FILE: NOT FOUND',
+            'RETRO SYSTEMS BIOS v1.97',
+            'Memory Test: 640K OK',
+            'Checking primary disk...',
+            'WARNING: BACKUP DIRECTORY LOCKED',
+            'Recovery environment ready.'
+          ];
+
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full justify-between">
+              <div>
+                <div class="text-xs tracking-widest text-[#A67E3B] mb-2 border-b border-[#4A3B20] pb-1 flex justify-between">
+                  <span>RETRO-SYS 486DX2 // POST</span>
+                  <span>CTRL+ALT+B: BIOS</span>
+                </div>
+                <div id="boot-log" class="space-y-1.5 text-sm font-mono leading-relaxed"></div>
+              </div>
+              <div class="flex items-center justify-between border-t border-[#4A3B20] pt-2.5 text-xs">
+                <span class="text-[#A67E3B]">Press SPACE or ENTER to skip</span>
+                <button type="button" id="btn-skip-boot" class="dos-btn">SKIP BOOT &gt;&gt;</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('btn-skip-boot').addEventListener('click', () => this.finishBoot());
+
+          const logEl = document.getElementById('boot-log');
+          let idx = 0;
+          const stepDelay = REDUCED_MOTION ? 60 : 310;
+
+          const printNext = () => {
+            if (this.state !== 'BOOTING') return;
+            if (idx >= lines.length) {
+              this.bootTimer = setTimeout(() => this.finishBoot(), REDUCED_MOTION ? 120 : 480);
+              return;
+            }
+            const line = lines[idx];
+            const p = document.createElement('div');
+            if (line.startsWith('WARNING')) {
+              p.className = 'text-[#FFCF7B] font-bold bg-[#FFCF7B]/15 px-1.5 py-0.5 inline-block';
+            } else if (idx === 0) {
+              p.className = 'text-[#FFCF7B] font-bold text-base tracking-wider';
+            } else {
+              p.className = 'text-[#E8BE70]';
+            }
+            p.textContent = line;
+            logEl.appendChild(p);
+            if (idx === 2) SoundEngine.playBeep(880, 0.06, 0.04);
+            if (idx === 5) SoundEngine.playBeep(440, 0.12, 0.05);
+            idx++;
+            this.bootTimer = setTimeout(printNext, stepDelay);
+          };
+
+          printNext();
+        },
+
+        finishBoot() {
+          clearTimeout(this.bootTimer);
+          this.state = 'EXPLORER';
+          this.currentDir = 'C:\\';
+          this.selectedIndex = 0;
+          this.render();
+          this.announce('404 File Not Found. Recovery System ready.');
+
+          // Classic 1990s CRT startup flicker fixed by POV hand smack on first boot
+          if (!this.hasAutoSmacked && !REDUCED_MOTION) {
+            this.hasAutoSmacked = true;
+            setTimeout(() => {
+              if (this.state !== 'OFF' && this.onTriggerSmack) {
+                this.onTriggerSmack();
+              }
+            }, 850);
+          }
+        },
+
+        setScreenFlicker(active) {
+          const frame = document.getElementById('crt-screen-frame');
+          if (!frame) return;
+          if (active && !REDUCED_MOTION) {
+            frame.classList.add('crt-flickering');
+          } else {
+            frame.classList.remove('crt-flickering');
+          }
+        },
+
+        showFloppyReading() {
+          this.stopGames();
+          this.state = 'FLOPPY_READING';
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full items-center justify-center text-center px-4">
+              <div class="border border-[#FFCF7B] p-5 w-full max-w-md bg-[#1A1812]">
+                <div class="text-xs tracking-widest text-[#A67E3B] mb-2">DRIVE A: // RED LAST BACKUP</div>
+                <div class="text-base font-bold mb-3">FLOPPY DISK DETECTED</div>
+                <div class="w-full h-3 border border-[#8C6A30] p-0.5 mb-3">
+                  <div id="floppy-progress" class="h-full bg-[#FFCF7B] transition-all duration-300" style="width: 15%"></div>
+                </div>
+                <div id="floppy-status-line" class="text-xs text-[#9DFF7A]">READING SECTORS...</div>
+              </div>
+            </div>
+          `;
+          setTimeout(() => {
+            const bar = document.getElementById('floppy-progress');
+            const st = document.getElementById('floppy-status-line');
+            if (bar) bar.style.width = '32%';
+            if (st) st.textContent = 'VERIFYING BACKUP...';
+          }, 700);
+          setTimeout(() => {
+            const bar = document.getElementById('floppy-progress');
+            const st = document.getElementById('floppy-status-line');
+            if (bar) bar.style.width = '68%';
+            if (st) st.textContent = 'RESTORING MISSING FILE...';
+          }, 1450);
+          setTimeout(() => {
+            const bar = document.getElementById('floppy-progress');
+            const st = document.getElementById('floppy-status-line');
+            if (bar) bar.style.width = '100%';
+            if (st) st.textContent = 'BACKUP FOUND. RECOVERY SUCCESSFUL.';
+          }, 2200);
+          setTimeout(() => {
+            FileSystem.floppyInserted = true;
+            const btnLbl = document.getElementById('floppy-btn-label');
+            if (btnLbl) btnLbl.textContent = 'DISK MOUNTED';
+            this.state = 'EXPLORER';
+            this.currentDir = 'C:\\BACKUP\\';
+            this.selectedIndex = 1;
+            this.render();
+            SoundEngine.playBeep(960, 0.08, 0.05);
+            this.announce('Backup found. Recovery successful. The BACKUP directory is unlocked.');
+          }, 3000);
+        },
+
+        openBIOS() {
+          if (this.state === 'OFF') return;
+          this.stopGames();
+          this.state = 'BIOS';
+          SoundEngine.playBeep(760, 0.09, 0.05);
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full justify-between">
+              <div>
+                <div class="bg-[#FFCF7B] text-[#151410] px-2.5 py-1 font-bold text-sm flex justify-between" style="text-shadow:none">
+                  <span>RETRO SYSTEMS CMOS SETUP UTILITY v1.97</span>
+                  <span>BIOS</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mt-3 text-xs border border-[#8C6A30] p-3">
+                  <div class="space-y-1.5">
+                    <div><span class="text-[#A67E3B]">CPU:</span> 486DX2-66MHz</div>
+                    <div><span class="text-[#A67E3B]">BASE RAM:</span> 640 KB OK</div>
+                    <div><span class="text-[#A67E3B]">EXT RAM:</span> 15360 KB OK</div>
+                    <div><span class="text-[#A67E3B]">VIDEO:</span> AMBER CRT VGA</div>
+                    <div><span class="text-[#A67E3B]">FLOPPY A:</span> ${FileSystem.floppyInserted ? 'MOUNTED (DISK #404)' : '3.5" 1.44M READY'}</div>
+                  </div>
+                  <div class="space-y-1.5 border-l border-[#4A3B20] pl-3">
+                    <div><span class="text-[#A67E3B]">BOOT ORDER:</span> C:, A:, CD</div>
+                    <div><span class="text-[#A67E3B]">HTTP STATUS:</span> 404 NOT FOUND</div>
+                    <div><span class="text-[#A67E3B]">PHOSPHOR:</span> #FFCF7B AMBER</div>
+                    <div><span class="text-[#A67E3B]">TRANSMISSION:</span> #002</div>
+                    <div><span class="text-[#A67E3B]">RECOVERY:</span> ENABLED</div>
+                  </div>
+                </div>
+                <div class="mt-3 text-xs border border-[#8C6A30] p-2.5 bg-[#14130F]">
+                  <div><span class="text-[#A67E3B]">SYSTEM OWNER:</span> UNKNOWN</div>
+                  <div><span class="text-[#A67E3B]">LAST BACKUP:</span> ${FileSystem.floppyInserted ? 'FOUND' : 'NOT FOUND'}</div>
+                  <div><span class="text-[#A67E3B]">LOST FILES:</span> 01</div>
+                  <div class="mt-2 text-[#FFCF7B] italic">"Somewhere, everything still exists."</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between border-t border-[#4A3B20] pt-2 text-xs">
+                <span class="text-[#A67E3B]">[ESC] Exit CMOS Setup</span>
+                <div class="flex gap-2">
+                  <button type="button" id="btn-bios-reboot" class="dos-btn">REBOOT [R]</button>
+                  <button type="button" id="btn-bios-exit" class="dos-btn dos-btn-primary">EXIT [ESC]</button>
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('btn-bios-exit').addEventListener('click', () => {
+            this.state = 'EXPLORER';
+            this.render();
+          });
+          document.getElementById('btn-bios-reboot').addEventListener('click', () => this.startBootSequence());
+        },
+
+        render() {
+          if (this.state === 'OFF' || this.state === 'BOOTING' || this.state === 'FLOPPY_READING' || this.state === 'BIOS') {
+            return;
+          }
+          if (this.state === 'VIEWER') {
+            this.renderViewer();
+            return;
+          }
+          if (this.state === 'GAME') {
+            return;
+          }
+          this.renderExplorer();
+        },
+
+        renderExplorer() {
+          const entries = FileSystem.getDirectory(this.currentDir);
+          if (this.selectedIndex >= entries.length) this.selectedIndex = Math.max(0, entries.length - 1);
+
+          const container = document.getElementById('crt-content');
+          const rowsHtml = entries.map((item, i) => {
+            const isSel = i === this.selectedIndex;
+            const icon = item.type === 'DIR' ? '[D]' : item.type === 'LOCKED' ? '[#]' : item.type === 'UP' ? '[..]' : item.type === 'GAME' ? '[*]' : item.type === 'SECRET' ? '[!]' : '[-]';
+            const displayName = item.type === 'DIR' ? `${item.name}/` : item.name;
+            const statusClass = item.status === 'UNLOCKED' || item.status === 'RESTORED' || item.status === 'PLAYABLE'
+              ? (isSel ? '' : 'text-[#9DFF7A]')
+              : (isSel ? '' : 'text-[#A67E3B]');
+            return `
+              <button type="button" class="dos-row ${isSel ? 'selected' : ''}" data-index="${i}" role="option" aria-selected="${isSel}">
+                <span>${isSel ? '>' : ' '}</span>
+                <span class="truncate font-medium">${icon} ${displayName}</span>
+                <span class="text-xs opacity-85">${item.type === 'UP' ? 'PARENT' : item.type}</span>
+                <span class="text-xs text-right pr-2 opacity-85">${item.size}</span>
+                <span class="text-xs text-right ${statusClass}">${item.status}</span>
+              </button>
+            `;
+          }).join('');
+
+          container.innerHTML = `
+            <div class="flex flex-col h-full">
+              <!-- OS Header -->
+              <div class="flex items-center justify-between border-b border-[#8C6A30] pb-1.5 mb-2">
+                <div>
+                  <div class="text-sm font-bold tracking-wider leading-tight">INSERT DISK 404</div>
+                  <div class="text-[11px] text-[#A67E3B]">FILE RECOVERY SYSTEM v1.97</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="crt-btn-recover" class="dos-btn" title="Open the backup directory">BACKUP</button>
+                  <button type="button" id="crt-btn-home" class="dos-btn dos-btn-primary" title="Return to Homepage">HOME [H]</button>
+                </div>
+              </div>
+
+              <!-- Unmistakable 404 Banner -->
+              <div class="border border-[#FFCF7B]/60 bg-[#FFCF7B]/10 px-2.5 py-1.5 mb-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold tracking-wide text-[#FFCF7B]">404 — FILE NOT FOUND</div>
+                  <div class="text-[11px] text-[#E6C584] truncate max-w-[390px]">The requested file could not be located on this disk. (${REQUESTED_PATH})</div>
+                </div>
+                <span class="text-[10px] border border-[#FFCF7B]/50 px-1.5 py-0.5 shrink-0">ERR 404</span>
+              </div>
+
+              <!-- Directory Header -->
+              <div class="flex items-center justify-between text-xs mb-1 px-1">
+                <div class="font-bold">DIRECTORY: <span class="text-[#9DFF7A]">${this.currentDir}</span><span class="block-cursor"></span></div>
+                <div class="text-[11px] text-[#A67E3B]">${entries.length} ITEM(S)</div>
+              </div>
+
+              <!-- File Explorer List -->
+              <div id="dos-file-list" class="crt-scroll flex-1 border border-[#66522C] bg-[#14130F]/80 p-1 space-y-0.5" role="listbox" aria-label="Directory contents">
+                ${rowsHtml}
+              </div>
+
+              <!-- Live Keyboard Command Prompt & Keystroke Echo -->
+              <div class="flex items-center justify-between text-xs border border-[#5C4926] bg-[#12110D] px-2 py-1 mt-1.5 font-mono">
+                <div class="truncate">
+                  <span class="text-[#9DFF7A]">${this.currentDir}&gt;</span>
+                  <span id="crt-cmd-text" class="text-[#FFCF7B] ml-1">${this.cmdBuffer}</span><span class="block-cursor" style="height:12px;width:7px;"></span>
+                </div>
+                <span id="crt-key-echo" class="text-[10px] text-[#A67E3B] shrink-0 ml-2">KEY: ${this.lastKeyLabel}</span>
+              </div>
+
+              <!-- Footer Shortcuts -->
+              <div class="flex items-center justify-between text-[11px] text-[#A67E3B] border-t border-[#4A3B20] pt-1 mt-1.5">
+                <span>[↑↓] Move  [ENTER] Open  [TYPE] Cmd</span>
+                <span>[R] Reboot  [CTRL+ALT+B] BIOS</span>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('crt-btn-home').addEventListener('click', () => this.goHome());
+          document.getElementById('crt-btn-recover').addEventListener('click', () => {
+            this.currentDir = 'C:\\BACKUP\\';
+            this.selectedIndex = FileSystem.floppyInserted ? 1 : 1;
+            this.render();
+          });
+
+          const rowEls = container.querySelectorAll('.dos-row');
+          rowEls.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const idx = parseInt(btn.dataset.index, 10);
+              this.selectedIndex = idx;
+              this.activateSelected();
+            });
+          });
+
+          const selEl = container.querySelector('.dos-row.selected');
+          if (selEl) selEl.scrollIntoView({ block: 'nearest' });
+        },
+
+        activateSelected() {
+          const entries = FileSystem.getDirectory(this.currentDir);
+          const item = entries[this.selectedIndex];
+          if (!item) return;
+
+          SoundEngine.playBeep(700, 0.045, 0.04);
+
+          if (item.type === 'DIR' || item.type === 'UP') {
+            if (item.path === 'C:\\BACKUP\\' && !FileSystem.floppyInserted) {
+              this.showBackupLocked();
+              return;
+            }
+            this.currentDir = item.path;
+            this.selectedIndex = 0;
+            this.render();
+            this.announce(`Opened directory ${this.currentDir}`);
+          } else if (item.type === 'LOCKED') {
+            this.showBackupLocked();
+          } else if (item.type === 'FILE' || item.type === 'IMAGE' || item.type === 'SECRET' || item.type === 'SYSINFO') {
+            this.openFileId = item.id;
+            this.state = 'VIEWER';
+            const file = FileSystem.getFileContent(item.id);
+            if (file && file.glitch && !REDUCED_MOTION) {
+              const frame = document.getElementById('crt-screen-frame');
+              frame.classList.add('crt-glitch');
+              setTimeout(() => frame.classList.remove('crt-glitch'), 280);
+              SoundEngine.playBeep(260, 0.14, 0.06, 'sawtooth');
+            }
+            this.renderViewer();
+          } else if (item.type === 'GAME') {
+            this.startGame(item.gameId);
+          } else if (item.type === 'AUDIO') {
+            this.openSongPlayer();
+          } else if (item.type === 'ACTION_FLOPPY') {
+            if (this.onTriggerFloppy) this.onTriggerFloppy();
+          } else if (item.type === 'HOME_ACTION') {
+            this.goHome();
+          }
+        },
+
+        openSongPlayer() {
+          if (this.state === 'OFF') return;
+          this.stopGames();
+          this.state = 'VIEWER';
+          this.openFileId = 'song_ykyh';
+          if (!SoundEngine.realSongPlaying && !SoundEngine.songPlaying) {
+            SoundEngine.startRealSong();
+          }
+          this.renderSongPlayer();
+        },
+
+        renderSongPlayer() {
+          const container = document.getElementById('crt-content');
+          const isLocal = SoundEngine.realSongPlaying && SoundEngine.songMode === 'LOCAL';
+          const isSynth = SoundEngine.songPlaying && SoundEngine.songMode === 'SYNTH';
+
+          let playerStage = '';
+          if (isLocal) {
+            playerStage = `
+              <div class="flex flex-col items-center justify-center h-[215px] border border-[#8C6A30] bg-[#0F0E0B] p-4 my-1.5 text-center">
+                <div class="text-xs text-[#9DFF7A] tracking-widest mb-1">PLAYING LOCAL AUDIO FILE</div>
+                <div class="text-sm font-bold text-[#FFCF7B] truncate max-w-full">${SoundEngine.localAudioName}</div>
+                <div class="text-[11px] text-[#A67E3B] mt-2">Direct HTML5 Audio Stream Active</div>
+              </div>
+            `;
+          } else {
+            const bars = Array.from({ length: 16 }, (_, i) =>
+              `<div class="eq-bar w-full bg-[#FFCF7B] transition-all duration-150" data-eq="${i}" style="height:${isSynth ? 30 + (i % 5) * 14 : 12}%"></div>`
+            ).join('');
+            playerStage = `
+              <div id="crt-eq-bars" class="grid gap-1.5 items-end h-[215px] border border-[#4A3B20] bg-[#0F0E0B] p-3 my-1.5" style="grid-template-columns:repeat(16,minmax(0,1fr));">
+                ${bars}
+              </div>
+            `;
+          }
+
+          container.innerHTML = `
+            <div class="flex flex-col h-full justify-between">
+              <div class="flex items-center justify-between border-b border-[#8C6A30] pb-1.5 mb-1.5">
+                <div class="text-xs font-bold">RETRO MEDIA PLAYER // LOCAL AUDIO</div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="song-btn-back" class="dos-btn">BACK [ESC]</button>
+                  <button type="button" id="song-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>
+                </div>
+              </div>
+
+              <div class="flex-1 flex flex-col justify-between border border-[#66522C] bg-[#14130F]/90 p-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] text-[#9DFF7A] tracking-wider">
+                      ${isLocal ? '● PLAYING LOCAL TRACK' : isSynth ? '● PLAYING FM SYNTH' : '■ STOPPED'}
+                    </div>
+                    <div class="text-sm font-bold text-[#FFCF7B]">${isLocal ? SoundEngine.localAudioName : 'LOCAL MUSIC PLAYER'}</div>
+                  </div>
+                  <span class="dos-btn text-[10px] shrink-0">AUDIO FILE</span>
+                </div>
+
+                ${playerStage}
+
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" id="crt-song-real" class="dos-btn dos-btn-primary">${isLocal ? '■ STOP' : '▶ PLAY AUDIO'}</button>
+                    <button type="button" id="crt-song-mp3" class="dos-btn">LOAD MP3</button>
+                    <button type="button" id="crt-song-synth" class="dos-btn">${isSynth ? '■ SYNTH' : 'FM SYNTH'}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-[#A67E3B] border-t border-[#4A3B20] pt-1 mt-1.5">
+                <span>Press PLAY AUDIO if playback is blocked</span>
+                <span>[ESC] Explorer</span>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('song-btn-back').addEventListener('click', () => {
+            this.state = 'EXPLORER';
+            this.render();
+          });
+          document.getElementById('song-btn-home').addEventListener('click', () => this.goHome());
+          document.getElementById('crt-song-real').addEventListener('click', () => {
+            if (SoundEngine.realSongPlaying) {
+              SoundEngine.stopSong();
+            } else {
+              SoundEngine.startRealSong();
+            }
+            this.renderSongPlayer();
+          });
+          document.getElementById('crt-song-mp3').addEventListener('click', () => {
+            const inp = document.getElementById('input-song-audio');
+            if (inp) inp.click();
+          });
+          document.getElementById('crt-song-synth').addEventListener('click', () => {
+            SoundEngine.toggleSong();
+            this.renderSongPlayer();
+          });
+        },
+
+        updateSongVisualizer(hasNote) {
+          const eq = document.getElementById('crt-eq-bars');
+          if (!eq) return;
+          eq.querySelectorAll('.eq-bar').forEach((bar) => {
+            const h = hasNote ? (18 + Math.floor(Math.random() * 80)) : (8 + Math.floor(Math.random() * 14));
+            bar.style.height = `${h}%`;
+          });
+        },
+
+        showDestroyWarning() {
+          this.stopGames();
+          SoundEngine.stopSong();
+          this.state = 'FLOPPY_READING';
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full items-center justify-center text-center px-4 bg-[#2A0E0A]">
+              <div class="border-2 border-[#FF7A59] p-5 w-full max-w-md bg-[#1C0A07]">
+                <div class="text-xs tracking-widest text-[#FF9B7A] mb-1">CRITICAL HARDWARE OVERLOAD</div>
+                <div class="text-2xl font-bold text-[#FFCF7B] mb-2">DESTROY COMMAND ACCEPTED</div>
+                <div class="text-xs text-[#FF8C6B] font-mono">CRT CAPACITOR OVERCHARGE: 999%<br/>DETONATING WORKSTATION...</div>
+              </div>
+            </div>
+          `;
+        },
+
+        renderViewer() {
+          if (this.openFileId === 'song_ykyh') {
+            this.renderSongPlayer();
+            return;
+          }
+          const file = FileSystem.getFileContent(this.openFileId);
+          if (!file) {
+            this.state = 'EXPLORER';
+            this.render();
+            return;
+          }
+
+          let innerHtml = '';
+          if (file.isImage) {
+            innerHtml = `
+              <div class="flex flex-col items-center justify-center h-full gap-3 py-2">
+                ${file.svg}
+                <div class="text-xs text-[#A67E3B] text-center">${file.caption}</div>
+              </div>
+            `;
+          } else if (file.isSysInfo) {
+            innerHtml = `
+              <div class="space-y-2 text-xs font-mono">
+                <div class="text-[#9DFF7A] font-bold">RETRO-SYS HARDWARE DIAGNOSTICS v1.97</div>
+                <div class="grid grid-cols-2 gap-2 border border-[#66522C] p-2.5 bg-[#14130F]">
+                  <div>PROCESSOR: 486DX2-66</div>
+                  <div>MEMORY: 640K BASE / 16MB</div>
+                  <div>DISPLAY: 14" AMBER CRT</div>
+                  <div>FLOPPY A: ${FileSystem.floppyInserted ? 'DISK #404 MOUNTED' : 'EMPTY'}</div>
+                  <div>HTTP CODE: 404 NOT FOUND</div>
+                  <div>UPTIME: 1997 -> LIVE</div>
+                </div>
+                <div class="border border-[#4A3B20] p-2 text-[#E8BE70]">
+                  REQUESTED PATH: ${REQUESTED_PATH}<br/>
+                  RECOVERY STATUS: ${FileSystem.floppyInserted ? 'ARCHIVE UNLOCKED' : 'AWAITING FLOPPY DISK #404'}
+                </div>
+              </div>
+            `;
+          } else {
+            innerHtml = `<pre class="whitespace-pre-wrap text-xs leading-relaxed font-mono text-[#FFCF7B]">${file.body}</pre>`;
+          }
+
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full">
+              <div class="flex items-center justify-between border-b border-[#8C6A30] pb-1.5 mb-2">
+                <div class="text-xs font-bold truncate pr-2">${file.title}</div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="viewer-btn-back" class="dos-btn">BACK [ESC]</button>
+                  <button type="button" id="viewer-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>
+                </div>
+              </div>
+              <div class="crt-scroll flex-1 border border-[#66522C] bg-[#14130F]/85 p-3">
+                ${innerHtml}
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-[#A67E3B] border-t border-[#4A3B20] pt-1.5 mt-2">
+                <span>VIEWER MODE — ${this.currentDir}</span>
+                <span>[ESC / BKSP] Close File</span>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('viewer-btn-back').addEventListener('click', () => {
+            this.state = 'EXPLORER';
+            this.render();
+          });
+          document.getElementById('viewer-btn-home').addEventListener('click', () => this.goHome());
+        },
+
+        /* --- PLAYABLE RETRO MINI-GAMES --- */
+        stopGames() {
+          if (this.gameLoop) {
+            clearInterval(this.gameLoop);
+            this.gameLoop = null;
+          }
+          this.activeGame = null;
+        },
+
+        startGame(gameId) {
+          this.stopGames();
+          this.state = 'GAME';
+          this.activeGame = gameId;
+
+          if (gameId === 'snake') {
+            this.initSnakeGame();
+          } else {
+            this.initHexBreakerGame();
+          }
+        },
+
+        initSnakeGame() {
+          const cols = 20, rows = 12;
+          this.snakeState = {
+            cols, rows,
+            body: [{ x: 8, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 6 }],
+            dir: { x: 1, y: 0 },
+            nextDir: { x: 1, y: 0 },
+            food: { x: 14, y: 6 },
+            score: 0,
+            over: false
+          };
+
+          const container = document.getElementById('crt-content');
+          container.innerHTML = `
+            <div class="flex flex-col h-full justify-between">
+              <div class="flex items-center justify-between border-b border-[#8C6A30] pb-1">
+                <div class="text-xs font-bold">SNAKE_404.EXE — COLLECT DATA PACKETS</div>
+                <div class="flex items-center gap-2">
+                  <span id="snake-score" class="text-xs text-[#9DFF7A] font-bold">SCORE: 000</span>
+                  <button type="button" id="game-btn-exit" class="dos-btn">EXIT [ESC]</button>
+                </div>
+              </div>
+              <div class="flex-1 flex flex-col items-center justify-center my-1">
+                <canvas id="snake-canvas" width="400" height="240" class="border border-[#8C6A30] bg-[#12110E] max-w-full"></canvas>
+                <div id="snake-msg" class="text-xs text-[#FFCF7B] mt-1.5 h-4">Arrow Keys to move — Edges wrap around!</div>
+              </div>
+              <div class="flex items-center justify-between border-t border-[#4A3B20] pt-1.5">
+                <div class="flex gap-1">
+                  <button type="button" class="dos-btn px-2.5" data-sdir="L">◀</button>
+                  <button type="button" class="dos-btn px-2.5" data-sdir="U">▲</button>
+                  <button type="button" class="dos-btn px-2.5" data-sdir="D">▼</button>
+                  <button type="button" class="dos-btn px-2.5" data-sdir="R">▶</button>
+                </div>
+                <button type="button" id="snake-restart" class="dos-btn dos-btn-primary">RESTART</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('game-btn-exit').addEventListener('click', () => {
+            this.stopGames();
+            this.state = 'EXPLORER';
+            this.render();
+          });
+          document.getElementById('snake-restart').addEventListener('click', () => this.initSnakeGame());
+
+          container.querySelectorAll('[data-sdir]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const d = btn.dataset.sdir;
+              if (d === 'U') this.setSnakeDir(0, -1);
+              if (d === 'D') this.setSnakeDir(0, 1);
+              if (d === 'L') this.setSnakeDir(-1, 0);
+              if (d === 'R') this.setSnakeDir(1, 0);
+            });
+          });
+
+          this.drawSnake();
+          this.gameLoop = setInterval(() => this.tickSnake(), 250);
+        },
+
+        setSnakeDir(dx, dy) {
+          const s = this.snakeState;
+          if (!s || s.over) return;
+          if (s.dir.x + dx === 0 && s.dir.y + dy === 0) return;
+          s.nextDir = { x: dx, y: dy };
+        },
+
+        tickSnake() {
+          const s = this.snakeState;
+          if (!s || s.over) return;
+          s.dir = s.nextDir;
+
+          // Wrap around cleanly when crossing any edge of the screen
+          const head = {
+            x: (s.body[0].x + s.dir.x + s.cols) % s.cols,
+            y: (s.body[0].y + s.dir.y + s.rows) % s.rows
+          };
+
+          if (s.body.some(seg => seg.x === head.x && seg.y === head.y)) {
+            s.over = true;
+            SoundEngine.playBeep(220, 0.2, 0.06, 'sawtooth');
+            const msg = document.getElementById('snake-msg');
+            if (msg) msg.textContent = 'SELF COLLISION! Press RESTART or ENTER.';
+            this.drawSnake();
+            return;
+          }
+
+          s.body.unshift(head);
+          if (head.x === s.food.x && head.y === s.food.y) {
+            s.score += 10;
+            SoundEngine.playBeep(920, 0.05, 0.05);
+            const sc = document.getElementById('snake-score');
+            if (sc) sc.textContent = `SCORE: ${String(s.score).padStart(3, '0')}`;
+            let placed = false;
+            while (!placed) {
+              const fx = Math.floor(Math.random() * s.cols);
+              const fy = Math.floor(Math.random() * s.rows);
+              if (!s.body.some(seg => seg.x === fx && seg.y === fy)) {
+                s.food = { x: fx, y: fy };
+                placed = true;
+              }
+            }
+          } else {
+            s.body.pop();
+          }
+          this.drawSnake();
+        },
+
+        drawSnake() {
+          const canvas = document.getElementById('snake-canvas');
+          const s = this.snakeState;
+          if (!canvas || !s) return;
+          const ctx = canvas.getContext('2d');
+          const cell = 20;
+          ctx.fillStyle = '#10251A';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Subtle grid
+          ctx.strokeStyle = 'rgba(255, 207, 123, 0.06)';
+          for (let x = 0; x <= s.cols; x++) {
+            ctx.beginPath(); ctx.moveTo(x * cell, 0); ctx.lineTo(x * cell, canvas.height); ctx.stroke();
+          }
+          for (let y = 0; y <= s.rows; y++) {
+            ctx.beginPath(); ctx.moveTo(0, y * cell); ctx.lineTo(canvas.width, y * cell); ctx.stroke();
+          }
+
+          // Food (Green Data Packet)
+          ctx.fillStyle = '#9DFF7A';
+          ctx.fillRect(s.food.x * cell + 3, s.food.y * cell + 3, cell - 6, cell - 6);
+
+          // Snake body
+          s.body.forEach((seg, i) => {
+            ctx.fillStyle = i === 0 ? '#FFE7B0' : '#FFCF7B';
+            ctx.fillRect(seg.x * cell + 2, seg.y * cell + 2, cell - 4, cell - 4);
+          });
+        },
+
+        initHexBreakerGame() {
+          const target = Math.floor(Math.random() * 15) + 1;
+          this.hexState = { target, attempts: 0, solved: false };
+          const container = document.getElementById('crt-content');
+          const btns = Array.from({ length: 15 }, (_, i) => {
+            const val = i + 1;
+            const hex = '0x0' + val.toString(16).toUpperCase();
+            return `<button type="button" class="dos-btn py-2" data-hex="${val}">${hex}</button>`;
+          }).join('');
+
+          container.innerHTML = `
+            <div class="flex flex-col h-full justify-between">
+              <div class="flex items-center justify-between border-b border-[#8C6A30] pb-1.5">
+                <div class="text-xs font-bold">HEX_BREAKER.EXE — LOCATE MISSING SECTOR</div>
+                <button type="button" id="hex-exit" class="dos-btn">EXIT [ESC]</button>
+              </div>
+              <div class="my-2">
+                <div id="hex-feedback" class="text-xs border border-[#66522C] bg-[#14130F] p-2.5 mb-3 text-[#FFCF7B]">
+                  Locate the hidden sector address between 0x01 and 0x0F.
+                </div>
+                <div class="grid grid-cols-5 gap-2">${btns}</div>
+              </div>
+              <div class="flex justify-between items-center border-t border-[#4A3B20] pt-1.5 text-xs">
+                <span id="hex-tries" class="text-[#A67E3B]">ATTEMPTS: 0</span>
+                <button type="button" id="hex-reset" class="dos-btn dos-btn-primary">NEW SECTOR</button>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('hex-exit').addEventListener('click', () => {
+            this.stopGames();
+            this.state = 'EXPLORER';
+            this.render();
+          });
+          document.getElementById('hex-reset').addEventListener('click', () => this.initHexBreakerGame());
+
+          container.querySelectorAll('[data-hex]').forEach((b) => {
+            b.addEventListener('click', () => {
+              if (this.hexState.solved) return;
+              const guess = parseInt(b.dataset.hex, 10);
+              this.hexState.attempts++;
+              const fb = document.getElementById('hex-feedback');
+              const tr = document.getElementById('hex-tries');
+              tr.textContent = `ATTEMPTS: ${this.hexState.attempts}`;
+              b.disabled = true;
+              b.style.opacity = '0.35';
+              if (guess === this.hexState.target) {
+                this.hexState.solved = true;
+                SoundEngine.playBeep(1040, 0.12, 0.06);
+                fb.className = 'text-xs border border-[#9DFF7A] bg-[#9DFF7A]/10 p-2.5 mb-3 text-[#9DFF7A] font-bold';
+                fb.textContent = `SECTOR 0x0${guess.toString(16).toUpperCase()} RECOVERED IN ${this.hexState.attempts} ATTEMPTS!`;
+              } else {
+                SoundEngine.playBeep(guess < this.hexState.target ? 480 : 340, 0.06, 0.05);
+                fb.textContent = guess < this.hexState.target
+                  ? `0x0${guess.toString(16).toUpperCase()} IS TOO LOW — TRY HIGHER ADDRESS.`
+                  : `0x0${guess.toString(16).toUpperCase()} IS TOO HIGH — TRY LOWER ADDRESS.`;
+              }
+            });
+          });
+        },
+
+        /* --- KEYBOARD ACTION HANDLER --- */
+        executeDosCommand(raw) {
+          const cmd = raw.trim().toUpperCase();
+          this.cmdBuffer = '';
+          if (!cmd) return false;
+          if (cmd === 'HOME' || cmd === 'EXIT') {
+            this.goHome();
+            return true;
+          }
+          if (cmd === 'BIOS') {
+            this.openBIOS();
+            return true;
+          }
+          if (cmd === 'REBOOT' || cmd === 'RESTART') {
+            this.startBootSequence();
+            return true;
+          }
+          if (cmd === 'RECOVER' || cmd === 'FLOPPY' || cmd === 'A:') {
+            if (this.onTriggerFloppy) this.onTriggerFloppy();
+            return true;
+          }
+          if (cmd === 'SMACK' || cmd === 'HIT' || cmd === 'FIX') {
+            if (this.onTriggerSmack) this.onTriggerSmack();
+            return true;
+          }
+          if (cmd === 'PLAY' || cmd === 'SONG' || cmd === 'MUSIC' || cmd === 'YE KYA HUA') {
+            this.openSongPlayer();
+            return true;
+          }
+          if (cmd === 'DESTROY' || cmd === 'BLAST' || cmd === 'BOOM' || cmd === 'NUKE') {
+            if (this.onTriggerDestroy) this.onTriggerDestroy();
+            return true;
+          }
+          if (cmd === 'SNAKE') {
+            this.startGame('snake');
+            return true;
+          }
+          if (cmd === 'HEX') {
+            this.startGame('hex');
+            return true;
+          }
+          if (cmd === 'HELP' || cmd === 'README') {
+            this.openFileId = 'readme';
+            this.state = 'VIEWER';
+            this.renderViewer();
+            return true;
+          }
+          if (cmd === 'CLS' || cmd === 'DIR') {
+            this.render();
+            return true;
+          }
+          if (cmd === 'CD ..' || cmd === '..') {
+            this.currentDir = 'C:\\';
+            this.selectedIndex = 0;
+            this.render();
+            return true;
+          }
+          // Try matching an entry in the current directory
+          const entries = FileSystem.getDirectory(this.currentDir);
+          const matchIdx = entries.findIndex(e => e.name.toUpperCase() === cmd || e.name.toUpperCase().startsWith(cmd));
+          if (matchIdx !== -1) {
+            this.selectedIndex = matchIdx;
+            this.activateSelected();
+            return true;
+          }
+          this.lastKeyLabel = `UNKNOWN: ${cmd.slice(0, 10)}`;
+          SoundEngine.playBeep(240, 0.09, 0.05, 'sawtooth');
+          this.render();
+          return true;
+        },
+
+        handleCommand(code, ctrlKey, altKey, keyChar = '') {
+          if (this.state === 'OFF') return;
+
+          // Update live keystroke feedback on CRT
+          const niceLabel = keyChar && keyChar.length === 1
+            ? (keyChar === ' ' ? 'SPACE' : keyChar.toUpperCase())
+            : code.replace('Key', '').replace('Digit', '').replace('Arrow', '');
+          this.lastKeyLabel = niceLabel;
+          const echoEl = document.getElementById('crt-key-echo');
+          if (echoEl) echoEl.textContent = `KEY: ${niceLabel}`;
+
+          // Ctrl + Alt + B => Hidden BIOS Screen
+          if (ctrlKey && altKey && code === 'KeyB') {
+            this.openBIOS();
+            return;
+          }
+
+          if (this.state === 'BOOTING') {
+            if (code === 'Space' || code === 'Enter' || code === 'Escape') {
+              this.finishBoot();
+            }
+            return;
+          }
+
+          if (this.state === 'BIOS') {
+            if (code === 'Escape' || code === 'Backspace') {
+              this.state = 'EXPLORER';
+              this.render();
+            } else if (code === 'KeyR') {
+              this.startBootSequence();
+            }
+            return;
+          }
+
+          if (this.state === 'GAME') {
+            if (code === 'Escape') {
+              this.stopGames();
+              this.state = 'EXPLORER';
+              this.render();
+              return;
+            }
+            if (this.activeGame === 'snake') {
+              if (code === 'ArrowUp' || code === 'KeyW') this.setSnakeDir(0, -1);
+              if (code === 'ArrowDown' || code === 'KeyS') this.setSnakeDir(0, 1);
+              if (code === 'ArrowLeft' || code === 'KeyA') this.setSnakeDir(-1, 0);
+              if (code === 'ArrowRight' || code === 'KeyD') this.setSnakeDir(1, 0);
+              if ((code === 'Enter' || code === 'Space') && this.snakeState?.over) this.initSnakeGame();
+            }
+            return;
+          }
+
+          if (this.state === 'VIEWER') {
+            if (code === 'Escape' || code === 'Backspace') {
+              this.state = 'EXPLORER';
+              this.render();
+            } else if (code === 'KeyH') {
+              this.goHome();
+            } else if (code === 'KeyR') {
+              this.startBootSequence();
+            }
+            return;
+          }
+
+          if (this.state === 'EXPLORER') {
+            const entries = FileSystem.getDirectory(this.currentDir);
+            if (code === 'ArrowDown') {
+              this.selectedIndex = (this.selectedIndex + 1) % entries.length;
+              this.render();
+            } else if (code === 'ArrowUp') {
+              this.selectedIndex = (this.selectedIndex - 1 + entries.length) % entries.length;
+              this.render();
+            } else if (code === 'Enter' || code === 'NumpadEnter') {
+              if (this.cmdBuffer.trim().length > 0) {
+                this.executeDosCommand(this.cmdBuffer);
+              } else {
+                this.activateSelected();
+              }
+            } else if (code === 'Space' && this.cmdBuffer.length === 0) {
+              this.activateSelected();
+            } else if (code === 'Escape') {
+              this.cmdBuffer = '';
+              this.render();
+            } else if (code === 'Backspace') {
+              if (this.cmdBuffer.length > 0) {
+                this.cmdBuffer = this.cmdBuffer.slice(0, -1);
+                const cmdEl = document.getElementById('crt-cmd-text');
+                if (cmdEl) cmdEl.textContent = this.cmdBuffer;
+              } else if (this.currentDir !== 'C:\\') {
+                this.currentDir = 'C:\\';
+                this.selectedIndex = 0;
+                this.render();
+              }
+            } else if (code === 'KeyH' && this.cmdBuffer.length === 0) {
+              this.goHome();
+            } else if (code === 'KeyR' && this.cmdBuffer.length === 0) {
+              this.startBootSequence();
+            } else if (!ctrlKey && !altKey && keyChar && keyChar.length === 1 && /^[a-zA-Z0-9 ._\-:\\/]$/.test(keyChar)) {
+              if (this.cmdBuffer.length < 24) {
+                this.cmdBuffer += keyChar.toUpperCase();
+                const cmdEl = document.getElementById('crt-cmd-text');
+                if (cmdEl) cmdEl.textContent = this.cmdBuffer;
+                SoundEngine.playBeep(620, 0.025, 0.025);
+              }
+            }
+          }
+        },
+
+        scrollDirectory(deltaY) {
+          if (this.state !== 'EXPLORER') return;
+          const entries = FileSystem.getDirectory(this.currentDir);
+          if (!entries.length) return;
+          if (deltaY > 0) {
+            this.selectedIndex = Math.min(entries.length - 1, this.selectedIndex + 1);
+          } else if (deltaY < 0) {
+            this.selectedIndex = Math.max(0, this.selectedIndex - 1);
+          }
+          this.render();
+        }
+      };
+
+      /* ========================================================================
+       * 4. PROCEDURAL CANVAS TEXTURES (No External Image URLs)
+       * ======================================================================== */
+      const ProceduralTextures = {
+        createRetroFloorTexture() {
+          const c = document.createElement('canvas');
+          c.width = 512; c.height = 512;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#12110E';
+          ctx.fillRect(0, 0, 512, 512);
+
+          // Subtle vintage phosphor blueprint grid
+          ctx.strokeStyle = 'rgba(133, 255, 167, 0.09)';
+          ctx.lineWidth = 1;
+          const step = 64;
+          for (let i = 0; i <= 512; i += step) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+          }
+
+          // Fine sub-grid ticks
+          ctx.strokeStyle = 'rgba(133, 255, 167, 0.035)';
+          for (let i = 32; i < 512; i += step) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+          }
+
+          // Micro grain for tactile retro surface
+          for (let i = 0; i < 4500; i++) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(133,255,167,0.025)' : 'rgba(0,0,0,0.08)';
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+          }
+
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(9, 9);
+          return tex;
+        },
+
+        createRetroBackdropTexture() {
+          const c = document.createElement('canvas');
+          c.width = 512; c.height = 512;
+          const ctx = c.getContext('2d');
+          const grad = ctx.createRadialGradient(276, 34, 12, 276, 170, 460);
+          grad.addColorStop(0, '#A94F19');
+          grad.addColorStop(0.18, '#603018');
+          grad.addColorStop(0.46, '#241323');
+          grad.addColorStop(0.76, '#13091A');
+          grad.addColorStop(1, '#09050D');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 512, 512);
+
+          // Soft amber pool from the upper-left, fading into a plum studio vignette.
+          const pool = ctx.createRadialGradient(150, 34, 4, 150, 34, 300);
+          pool.addColorStop(0, 'rgba(255, 157, 61, 0.52)');
+          pool.addColorStop(0.28, 'rgba(222, 104, 35, 0.22)');
+          pool.addColorStop(1, 'rgba(222, 104, 35, 0)');
+          ctx.fillStyle = pool;
+          ctx.fillRect(0, 0, 512, 512);
+
+          // Subtle vintage horizontal scan/studio lines
+          ctx.fillStyle = 'rgba(255, 207, 123, 0.022)';
+          for (let y = 0; y < 512; y += 6) {
+            ctx.fillRect(0, y, 512, 1);
+          }
+          return new THREE.CanvasTexture(c);
+        },
+
+        createBeigePlastic() {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#C8BBA2';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 9500; i++) {
+            const x = Math.random() * 256;
+            const y = Math.random() * 256;
+            const shade = Math.random() > 0.5 ? 'rgba(255,250,238,0.08)' : 'rgba(65,55,40,0.075)';
+            ctx.fillStyle = shade;
+            ctx.fillRect(x, y, 1.4, 1.4);
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          return tex;
+        },
+
+        createPlasticBump() {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#808080';
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 12000; i++) {
+            const v = 110 + Math.floor(Math.random() * 36);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5);
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(3, 3);
+          return tex;
+        },
+
+        createFloppyLabel() {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 256;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#EAE0CC';
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.fillStyle = '#BE2926';
+          ctx.fillRect(0, 0, 256, 48);
+          ctx.fillStyle = '#1A1A16';
+          ctx.font = 'bold 24px monospace';
+          ctx.fillText('LAST BACKUP', 18, 33);
+          ctx.font = 'bold 18px monospace';
+          ctx.fillText('DISK #404', 18, 92);
+          ctx.font = '15px monospace';
+          ctx.fillStyle = '#4A4336';
+          ctx.fillText('RETRO-SYS v1.97', 18, 126);
+          ctx.fillText('INSERT TO RESTORE', 18, 162);
+          ctx.strokeStyle = '#9E937B';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(16, 194); ctx.lineTo(240, 194);
+          ctx.moveTo(16, 224); ctx.lineTo(240, 224);
+          ctx.stroke();
+          return new THREE.CanvasTexture(c);
+        },
+
+        createBadgeTexture() {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 64;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#2B2A24';
+          ctx.fillRect(0, 0, 256, 64);
+          ctx.strokeStyle = '#9E937B';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(3, 3, 250, 58);
+          ctx.fillStyle = '#FFCF7B';
+          ctx.font = 'bold 26px monospace';
+          ctx.fillText('RETRO-SYS 97', 24, 41);
+          return new THREE.CanvasTexture(c);
+        },
+
+        createKeycapTexture(label) {
+          const c = document.createElement('canvas');
+          c.width = 96; c.height = 96;
+          const ctx = c.getContext('2d');
+          const g = ctx.createLinearGradient(0, 0, 0, 96);
+          g.addColorStop(0, '#DAD0BA');
+          g.addColorStop(1, '#C5B89E');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 96, 96);
+          ctx.strokeStyle = 'rgba(110, 100, 82, 0.55)';
+          ctx.lineWidth = 5;
+          ctx.strokeRect(4, 4, 88, 88);
+          ctx.fillStyle = '#24211C';
+          ctx.font = label.length > 3 ? 'bold 19px monospace' : 'bold 28px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, 48, 46);
+          return new THREE.CanvasTexture(c);
+        },
+
+        createBloom404Texture(isHalo = false) {
+          const c = document.createElement('canvas');
+          c.width = 1024; c.height = 512;
+          const ctx = c.getContext('2d');
+          ctx.clearRect(0, 0, 1024, 512);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '700 320px "IBM Plex Mono", "Courier New", monospace';
+
+          if (isHalo) {
+            // Wide warm amber bloom aura
+            const rad = ctx.createRadialGradient(512, 256, 40, 512, 256, 440);
+            rad.addColorStop(0, 'rgba(255, 195, 95, 0.34)');
+            rad.addColorStop(0.55, 'rgba(235, 145, 45, 0.14)');
+            rad.addColorStop(1, 'rgba(255, 160, 50, 0)');
+            ctx.fillStyle = rad;
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.shadowColor = 'rgba(255, 180, 70, 0.95)';
+            ctx.shadowBlur = 64;
+            ctx.fillStyle = 'rgba(255, 190, 90, 0.45)';
+            ctx.fillText('404', 512, 256);
+            ctx.shadowBlur = 110;
+            ctx.fillText('404', 512, 256);
+          } else {
+            // Crisp bloom-lit phosphor core
+            ctx.shadowColor = 'rgba(255, 185, 75, 0.95)';
+            ctx.shadowBlur = 42;
+            ctx.fillStyle = 'rgba(255, 207, 123, 0.72)';
+            ctx.fillText('404', 512, 256);
+
+            ctx.shadowColor = 'rgba(255, 224, 155, 0.95)';
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = '#FFE8B8';
+            ctx.fillText('404', 512, 256);
+
+            // Subtle retro CRT horizontal scanline mask across the giant 404
+            ctx.shadowBlur = 0;
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+            for (let y = 0; y < 512; y += 6) {
+              ctx.fillRect(0, y, 1024, 2);
+            }
+            ctx.globalCompositeOperation = 'source-over';
+          }
+
+          return new THREE.CanvasTexture(c);
+        }
+      };
+
+      /* ========================================================================
+       * 5. EXACT 4-POINT HOMOGRAPHY PROJECTOR (3D CRT Quad -> CSS matrix3d)
+       * ======================================================================== */
+      const ScreenProjector = {
+        solveLinear8(A, b) {
+          const n = 8;
+          for (let i = 0; i < n; i++) {
+            let maxRow = i;
+            for (let k = i + 1; k < n; k++) {
+              if (Math.abs(A[k][i]) > Math.abs(A[maxRow][i])) maxRow = k;
+            }
+            const tmp = A[i]; A[i] = A[maxRow]; A[maxRow] = tmp;
+            const tb = b[i]; b[i] = b[maxRow]; b[maxRow] = tb;
+
+            const pivot = A[i][i];
+            if (Math.abs(pivot) < 1e-10) return null;
+            for (let j = i; j < n; j++) A[i][j] /= pivot;
+            b[i] /= pivot;
+
+            for (let k = 0; k < n; k++) {
+              if (k === i) continue;
+              const factor = A[k][i];
+              for (let j = i; j < n; j++) A[k][j] -= factor * A[i][j];
+              b[k] -= factor * b[i];
+            }
+          }
+          return b;
+        },
+
+        computeMatrix3d(w, h, dst) {
+          // src: TL(0,0), TR(w,0), BL(0,h), BR(w,h)
+          const src = [[0, 0], [w, 0], [0, h], [w, h]];
+          const A = [];
+          const b = [];
+          for (let i = 0; i < 4; i++) {
+            const [u, v] = src[i];
+            const [x, y] = dst[i];
+            A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]);
+            b.push(x);
+            A.push([0, 0, 0, u, v, 1, -u * y, -v * y]);
+            b.push(y);
+          }
+          const H = this.solveLinear8(A, b);
+          if (!H) return null;
+          // CSS matrix3d is column-major
+          return `matrix3d(${H[0]},${H[3]},0,${H[6]},${H[1]},${H[4]},0,${H[7]},0,0,1,0,${H[2]},${H[5]},0,1)`;
+        }
+      };
+
+      /* ========================================================================
+       * 6. THREE.JS 3D RETRO WORKSTATION SCENE
+       * ======================================================================== */
+      const Workstation3D = {
+        scene: null,
+        camera: null,
+        renderer: null,
+        raycaster: new THREE.Raycaster(),
+        pointer: new THREE.Vector2(),
+        crtScreenMesh: null,
+        crtCornersLocal: [],
+        powerLedMat: null,
+        crtGlowLight: null,
+        floppyLedMat: null,
+        hddLedMat: null,
+        deskLampLight: null,
+        lampOn: true,
+        cdTrayMesh: null,
+        cdTrayOpen: false,
+        bloom404CoreMat: null,
+        bloom404HaloMat: null,
+
+        // Interactive Objects
+        interactiveMeshes: [],
+        keyMap: new Map(), // code -> { mesh, baseY, targetY, topMat }
+        monitorGroup: null,
+        monitorStandGroup: null,
+        towerGroup: null,
+        monitorShake: 0,
+        cameraShake: 0,
+        isDestroyed: false,
+        isDetonating: false,
+        blastPieces: [],
+        blastSparks: [],
+        blastFlashLight: null,
+        povHandGroup: null,
+        proceduralHandGroup: null,
+        customHandModel: null,
+        handMixer: null,
+        handClipAction: null,
+        clock: new THREE.Clock(),
+        smackState: 'IDLE', // IDLE | FLICKER | SMASH | RETRACT
+        smackTimer: 0,
+        smackImpactDone: false,
+
+        // Keyboard & Mouse 3D references
+        keyboardGroup: null,
+        keyboardBaseY: 0.04,
+        keyboardRecoil: 0,
+        mouseGroup: null,
+        mouseLeftBtn: null,
+        mouseRightBtn: null,
+        mouseWheel: null,
+        mouseCordMesh: null,
+        mousePadCenter: new THREE.Vector3(1.52, 0.015, 0.96),
+        mouseTargetX: 1.52,
+        mouseTargetZ: 0.96,
+        mouseLeftPress: 0,
+        mouseRightPress: 0,
+
+        // Floppy disk interaction
+        floppyGroup: null,
+        floppyState: 'IDLE', // IDLE | DRAGGING | INSERTING | INSERTED
+        floppyHomePos: new THREE.Vector3(-1.55, 0.025, 0.85),
+        floppySlotPos: new THREE.Vector3(1.36, 0.78, 0.44),
+        floppyInsertT: 0,
+        dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35),
+        dragOffset: new THREE.Vector3(),
+
+        // Draggable coffee mug and pour interaction
+        coffeeGroup: null,
+        coffeeHomePos: new THREE.Vector3(2.02, 0.02, 1.18),
+        coffeeState: 'IDLE', // IDLE | DRAGGING | SPILLED
+        coffeeTiltTarget: 0,
+        coffeeDragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02),
+        coffeeDragOffset: new THREE.Vector3(),
+
+        // Camera orbit state
+        camYaw: -0.22,
+        camPitch: 0.22,
+        camDist: 4.15,
+        targetYaw: -0.22,
+        targetPitch: 0.22,
+        targetDist: 4.15,
+        camLookAt: new THREE.Vector3(0.05, 0.88, 0.08),
+        targetLookAt: new THREE.Vector3(0.05, 0.88, 0.08),
+        isFocusedCRT: false,
+        isOrbitDragging: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        hoveredObject: null,
+        smokeCanvas: null,
+        smokeCtx: null,
+        smokeActive: false,
+        smokeWiping: false,
+        smokeWipePaths: [],
+        smokeWipeCells: new Set(),
+        smokeGridSize: 100,
+        smokeTime: 0,
+
+        init() {
+          const container = document.getElementById('webgl-container');
+          if (!container || typeof THREE === 'undefined') return false;
+
+          try {
+            this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+          } catch (e) {
+            return false;
+          }
+
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          this.renderer.outputEncoding = THREE.sRGBEncoding;
+          this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          this.renderer.toneMappingExposure = 1.08;
+          container.appendChild(this.renderer.domElement);
+          this.initSmokeOverlay();
+
+          this.scene = new THREE.Scene();
+          this.scene.background = new THREE.Color('#09050D');
+          this.scene.fog = new THREE.FogExp2('#100813', 0.065);
+
+          this.camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 40);
+
+          this.buildLighting();
+          this.buildRetroStudio();
+          this.buildMonitor();
+          this.buildTower();
+          this.buildKeyboard();
+          this.buildMouse();
+          this.buildCoffeeMug();
+          this.buildFloppyDisk();
+          this.buildPOVHand();
+          this.loadBundledHandGLB();
+
+          this.applyResponsiveDefaultCamera(true);
+          this.bindPointerEvents();
+          window.addEventListener('resize', () => this.onResize());
+
+          return true;
+        },
+
+        applyResponsiveDefaultCamera(instant = false) {
+          const w = window.innerWidth;
+          this.isFocusedCRT = false;
+          if (w < 640) {
+            // Mobile: closer front-facing framing so CRT is readable
+            this.targetYaw = 0;
+            this.targetPitch = 0.18;
+            this.targetDist = 3.65;
+            this.targetLookAt.set(-0.18, 1.02, 0.05);
+          } else if (w < 1024) {
+            // Tablet
+            this.targetYaw = 0;
+            this.targetPitch = 0.18;
+            this.targetDist = 4.0;
+            this.targetLookAt.set(0.0, 0.94, 0.05);
+          } else {
+            // Desktop: centered front view
+            this.targetYaw = 0;
+            this.targetPitch = 0.18;
+            this.targetDist = 4.15;
+            this.targetLookAt.set(0.06, 0.88, 0.08);
+          }
+          if (instant) {
+            this.camYaw = this.targetYaw;
+            this.camPitch = this.targetPitch;
+            this.camDist = this.targetDist;
+            this.camLookAt.copy(this.targetLookAt);
+          }
+        },
+
+        toggleFocusCRT() {
+          this.isFocusedCRT = !this.isFocusedCRT;
+          if (this.isFocusedCRT) {
+            this.targetYaw = 0.0;
+            this.targetPitch = 0.06;
+            this.targetDist = window.innerWidth < 640 ? 2.55 : 2.35;
+            this.targetLookAt.set(-0.22, 1.12, 0.02);
+          } else {
+            this.applyResponsiveDefaultCamera(false);
+          }
+        },
+
+        buildLighting() {
+          const hemi = new THREE.HemisphereLight('#FFD6A0', '#160D1B', 0.36);
+          this.scene.add(hemi);
+
+          // Soft overhead amber spotlight, like a warm desk lamp in a dark room.
+          const keyLight = new THREE.SpotLight('#FFB45F', 2.2, 12, Math.PI / 4.2, 0.72, 1.2);
+          keyLight.position.set(-2.7, 5.2, 3.1);
+          keyLight.target.position.set(0, 0.55, 0.05);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 2048;
+          keyLight.shadow.mapSize.height = 2048;
+          keyLight.shadow.camera.near = 0.5;
+          keyLight.shadow.camera.far = 14;
+          keyLight.shadow.bias = -0.0005;
+          this.scene.add(keyLight);
+          this.scene.add(keyLight.target);
+
+          // Amber edge light separates the hardware from the plum backdrop.
+          const rimLight = new THREE.DirectionalLight('#FF9B45', 0.78);
+          rimLight.position.set(3.2, 2.8, -2.8);
+          this.scene.add(rimLight);
+
+          // Restrained cool-violet fill keeps the shadows rich without flattening them.
+          const fillLight = new THREE.PointLight('#8C6BBA', 0.32, 9);
+          fillLight.position.set(2.5, 1.8, 2.4);
+          this.scene.add(fillLight);
+
+          // CRT amber phosphor glow spill onto keyboard and studio floor
+          this.crtGlowLight = new THREE.PointLight('#FFCF7B', 0.85, 3.6, 1.8);
+          this.crtGlowLight.position.set(-0.22, 1.12, 0.72);
+          this.scene.add(this.crtGlowLight);
+        },
+
+        buildRetroStudio() {
+          // Retro dark charcoal blueprint grid floor (no wooden table)
+          const floorTex = ProceduralTextures.createRetroFloorTexture();
+          const floorMat = new THREE.MeshStandardMaterial({
+            map: floorTex,
+            roughness: 0.88,
+            metalness: 0.08
+          });
+          const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), floorMat);
+          floor.rotation.x = -Math.PI / 2;
+          floor.position.y = 0;
+          floor.receiveShadow = true;
+          this.scene.add(floor);
+
+          // Grounded subtle amber calibration ring under the workstation
+          const ringGeo = new THREE.RingGeometry(2.38, 2.41, 72);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: '#FFCF7B',
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(0.05, 0.004, 0.2);
+          this.scene.add(ring);
+
+          // Curved retro dark studio cyclorama backdrop
+          const bgTex = ProceduralTextures.createRetroBackdropTexture();
+          const backdropGeo = new THREE.CylinderGeometry(11, 11, 10, 40, 1, true, Math.PI * 0.65, Math.PI * 0.7);
+          const backdropMat = new THREE.MeshBasicMaterial({
+            map: bgTex,
+            side: THREE.BackSide
+          });
+          const backdrop = new THREE.Mesh(backdropGeo, backdropMat);
+          backdrop.position.set(0, 3.2, 0);
+          this.scene.add(backdrop);
+
+          // Giant glowing "404" background typography with layered amber bloom effect
+          const bloomGroup = new THREE.Group();
+          bloomGroup.position.set(0.18, 2.15, -3.25);
+
+          const haloTex = ProceduralTextures.createBloom404Texture(true);
+          this.bloom404HaloMat = new THREE.MeshBasicMaterial({
+            map: haloTex,
+            transparent: true,
+            opacity: 0.72,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 8.4), this.bloom404HaloMat);
+          haloPlane.position.z = -0.12;
+          bloomGroup.add(haloPlane);
+
+          const coreTex = ProceduralTextures.createBloom404Texture(false);
+          this.bloom404CoreMat = new THREE.MeshBasicMaterial({
+            map: coreTex,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          const corePlane = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 7.0), this.bloom404CoreMat);
+          bloomGroup.add(corePlane);
+
+          // Warm amber backlight spill from the glowing 404 behind the computer
+          const bloomBackLight = new THREE.PointLight('#FFBA5A', 0.85, 10, 1.6);
+          bloomBackLight.position.set(0, 0.2, 1.1);
+          bloomGroup.add(bloomBackLight);
+
+          this.scene.add(bloomGroup);
+        },
+
+        getBeigeMaterials() {
+          if (this._beigeMats) return this._beigeMats;
+          const beigeTex = ProceduralTextures.createBeigePlastic();
+          const bumpTex = ProceduralTextures.createPlasticBump();
+          this._beigeMats = {
+            plastic: new THREE.MeshStandardMaterial({
+              map: beigeTex,
+              bumpMap: bumpTex,
+              bumpScale: 0.004,
+              color: '#D4C8AE',
+              roughness: 0.62,
+              metalness: 0.04
+            }),
+            plasticDark: new THREE.MeshStandardMaterial({
+              map: beigeTex,
+              bumpMap: bumpTex,
+              bumpScale: 0.003,
+              color: '#ABA089',
+              roughness: 0.68,
+              metalness: 0.05
+            }),
+            bezelRidge: new THREE.MeshStandardMaterial({
+              color: '#666258',
+              roughness: 0.72,
+              metalness: 0.08
+            }),
+            darkRecess: new THREE.MeshStandardMaterial({
+              color: '#1A1A16',
+              roughness: 0.85,
+              metalness: 0.1
+            }),
+            metal: new THREE.MeshStandardMaterial({
+              color: '#9C9A92',
+              roughness: 0.35,
+              metalness: 0.75
+            })
+          };
+          return this._beigeMats;
+        },
+
+        buildMonitor() {
+          const mats = this.getBeigeMaterials();
+          const group = new THREE.Group();
+          group.position.set(-0.22, 0, -0.22);
+
+          // Grounded 1990s stepped tilt-swivel pedestal stand (physically joined to CRT base)
+          const rubberPad = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.018, 0.98), mats.darkRecess);
+          rubberPad.position.set(0, 0.009, 0.02);
+          rubberPad.receiveShadow = true;
+          group.add(rubberPad);
+
+          const baseFoot = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.055, 0.94), mats.plastic);
+          baseFoot.position.set(0, 0.045, 0.02);
+          baseFoot.castShadow = true;
+          baseFoot.receiveShadow = true;
+          group.add(baseFoot);
+
+          const baseStep = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.048, 0.76), mats.plasticDark);
+          baseStep.position.set(0, 0.095, 0.02);
+          baseStep.castShadow = true;
+          baseStep.receiveShadow = true;
+          group.add(baseStep);
+
+          const swivelTurntable = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.13, 32), mats.plastic);
+          swivelTurntable.position.set(0, 0.18, 0.02);
+          swivelTurntable.castShadow = true;
+          swivelTurntable.receiveShadow = true;
+          group.add(swivelTurntable);
+
+          // Sturdy tilt-cradle column extending cleanly into the monitor's lower housing (y = 0.36..0.41)
+          const tiltCradle = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.28, 0.20, 28), mats.plasticDark);
+          tiltCradle.position.set(0, 0.31, 0.02);
+          tiltCradle.castShadow = true;
+          tiltCradle.receiveShadow = true;
+          group.add(tiltCradle);
+
+          // Monitor head assembly (tilts/shakes when smacked)
+          const head = new THREE.Group();
+          head.position.set(0, 0.22, 0);
+
+          // Solid underside mounting chassis bridging front bezel and rear CRT housing onto the stand
+          const underChassis = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.08, 0.88), mats.plasticDark);
+          underChassis.position.set(0, 0.16, -0.08);
+          underChassis.castShadow = true;
+          underChassis.receiveShadow = true;
+          head.add(underChassis);
+
+          // Main front bezel housing
+          const frontBox = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.48, 0.44), mats.plastic);
+          frontBox.position.set(0, 0.88, 0.16);
+          frontBox.castShadow = true;
+          frontBox.receiveShadow = true;
+          frontBox.userData = { action: 'smack', label: 'Click Monitor Casing to Smack CRT' };
+          head.add(frontBox);
+          this.interactiveMeshes.push(frontBox);
+
+          // Rear tapered CRT tube housing
+          const midBack = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.24, 0.62), mats.plastic);
+          midBack.position.set(0, 0.90, -0.34);
+          midBack.castShadow = true;
+          midBack.receiveShadow = true;
+          midBack.userData = { action: 'smack', label: 'Click Monitor Casing to Smack CRT' };
+          head.add(midBack);
+          this.interactiveMeshes.push(midBack);
+
+          const rearCap = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.92, 0.42), mats.plasticDark);
+          rearCap.position.set(0, 0.90, -0.82);
+          rearCap.castShadow = true;
+          head.add(rearCap);
+
+          // Top cooling ventilation slots
+          for (let i = -5; i <= 5; i++) {
+            const vent = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.42), mats.darkRecess);
+            vent.position.set(i * 0.11, 1.525, -0.32);
+            head.add(vent);
+          }
+
+          // Recessed inner bezel frame
+          const recessFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.14, 0.08), mats.bezelRidge);
+          recessFrame.position.set(0, 0.93, 0.365);
+          head.add(recessFrame);
+
+          // Dark CRT backing cavity
+          const crtBacking = new THREE.Mesh(new THREE.BoxGeometry(1.40, 1.06, 0.05), mats.darkRecess);
+          crtBacking.position.set(0, 0.93, 0.388);
+          head.add(crtBacking);
+
+          // Convex CRT Screen Quad (used by ScreenProjector for exact HTML/CSS alignment)
+          const screenW = 1.36;
+          const screenH = 1.02;
+          const screenGeo = new THREE.PlaneGeometry(screenW, screenH, 16, 12);
+          const posAttr = screenGeo.attributes.position;
+          for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i) / (screenW * 0.5);
+            const y = posAttr.getY(i) / (screenH * 0.5);
+            const bulge = (1 - (x * x * 0.45 + y * y * 0.45)) * 0.032;
+            posAttr.setZ(i, Math.max(0, bulge));
+          }
+          screenGeo.computeVertexNormals();
+
+          const screenMat = new THREE.MeshPhysicalMaterial({
+            color: '#191812',
+            emissive: '#3B2C12',
+            emissiveIntensity: 0.35,
+            roughness: 0.18,
+            metalness: 0.05,
+            clearcoat: 0.85,
+            clearcoatRoughness: 0.14
+          });
+
+          this.crtScreenMesh = new THREE.Mesh(screenGeo, screenMat);
+          this.crtScreenMesh.position.set(0, 0.93, 0.415);
+          head.add(this.crtScreenMesh);
+
+          // Store local corners for ScreenProjector (TL, TR, BL, BR)
+          const hw = screenW * 0.5;
+          const hh = screenH * 0.5;
+          this.crtCornersLocal = [
+            new THREE.Vector3(-hw, hh, 0.012),
+            new THREE.Vector3(hw, hh, 0.012),
+            new THREE.Vector3(-hw, -hh, 0.012),
+            new THREE.Vector3(hw, -hh, 0.012)
+          ];
+
+          // Fictional vintage manufacturer badge
+          const badgeMat = new THREE.MeshStandardMaterial({
+            map: ProceduralTextures.createBadgeTexture(),
+            roughness: 0.4,
+            metalness: 0.2
+          });
+          const badge = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.085, 0.015), badgeMat);
+          badge.position.set(-0.52, 0.24, 0.382);
+          head.add(badge);
+
+          // Rotary brightness & contrast knobs
+          for (let k = 0; k < 2; k++) {
+            const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.035, 16), mats.plasticDark);
+            knob.rotation.x = Math.PI / 2;
+            knob.position.set(0.28 + k * 0.11, 0.24, 0.39);
+            head.add(knob);
+          }
+
+          // Physical Power Button (Interactive)
+          const powerBtn = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.07, 0.045), mats.plasticDark);
+          powerBtn.position.set(0.68, 0.24, 0.395);
+          powerBtn.castShadow = true;
+          powerBtn.userData = { action: 'power', label: 'Monitor Power Switch' };
+          head.add(powerBtn);
+          this.interactiveMeshes.push(powerBtn);
+
+          // Green Power Indicator LED
+          this.powerLedMat = new THREE.MeshStandardMaterial({
+            color: '#9DFF7A',
+            emissive: '#9DFF7A',
+            emissiveIntensity: 1.5,
+            roughness: 0.2
+          });
+          const powerLed = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.02, 0.02), this.powerLedMat);
+          powerLed.position.set(0.56, 0.24, 0.385);
+          head.add(powerLed);
+
+          group.add(head);
+          this.monitorGroup = head;
+          this.monitorStandGroup = group;
+          this.scene.add(group);
+        },
+
+        buildTower() {
+          const mats = this.getBeigeMaterials();
+          const tower = new THREE.Group();
+          tower.position.set(1.36, 0, -0.22);
+
+          // Rubber feet
+          const footGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.03, 14);
+          const footOffsets = [[-0.28, -0.52], [0.28, -0.52], [-0.28, 0.44], [0.28, 0.44]];
+          footOffsets.forEach(([fx, fz]) => {
+            const f = new THREE.Mesh(footGeo, mats.darkRecess);
+            f.position.set(fx, 0.015, fz);
+            tower.add(f);
+          });
+
+          // Main tower chassis
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.68, 1.24), mats.plastic);
+          body.position.set(0, 0.87, -0.04);
+          body.castShadow = true;
+          body.receiveShadow = true;
+          tower.add(body);
+
+          // Front sculpted bezel panel
+          const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(0.74, 1.64, 0.08), mats.plastic);
+          frontPanel.position.set(0, 0.87, 0.59);
+          frontPanel.castShadow = true;
+          tower.add(frontPanel);
+
+          // 5.25-inch CD-ROM Drive Bay (top bay)
+          const cdBezel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.19, 0.04), mats.plasticDark);
+          cdBezel.position.set(0, 1.48, 0.625);
+          tower.add(cdBezel);
+
+          // CD-ROM Tray (animated on eject click)
+          this.cdTrayMesh = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.085, 0.48), mats.plastic);
+          this.cdTrayMesh.position.set(0, 1.50, 0.42);
+          tower.add(this.cdTrayMesh);
+
+          // CD-ROM Eject Button (Interactive)
+          const cdEject = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.032, 0.035), mats.bezelRidge);
+          cdEject.position.set(0.22, 1.42, 0.648);
+          cdEject.userData = { action: 'cd_eject', label: 'CD-ROM Eject Button' };
+          tower.add(cdEject);
+          this.interactiveMeshes.push(cdEject);
+
+          // CD-ROM Headphone jack & volume wheel
+          const jack = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), mats.darkRecess);
+          jack.rotation.x = Math.PI / 2;
+          jack.position.set(-0.22, 1.42, 0.645);
+          tower.add(jack);
+
+          const volWheel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.018, 0.025), mats.darkRecess);
+          volWheel.position.set(-0.13, 1.42, 0.646);
+          tower.add(volWheel);
+
+          // Second empty 5.25" bay cover
+          const bay2 = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.025), mats.plasticDark);
+          bay2.position.set(0, 1.24, 0.625);
+          tower.add(bay2);
+
+          // 3.5-inch Floppy Disk Drive Bay
+          const floppyBay = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.04), mats.plasticDark);
+          floppyBay.position.set(0, 0.98, 0.628);
+          floppyBay.userData = { action: 'floppy_slot', label: '3.5" Floppy Drive A: (Click or Drag Disk Here)' };
+          tower.add(floppyBay);
+          this.interactiveMeshes.push(floppyBay);
+
+          // Floppy slot slit
+          const floppySlit = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.024, 0.045), mats.darkRecess);
+          floppySlit.position.set(0, 0.99, 0.638);
+          tower.add(floppySlit);
+
+          // Update world slot target for floppy insertion animation
+          this.floppySlotPos.set(1.36, 0.99, 0.42);
+
+          // Floppy eject button
+          const floppyEject = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.032, 0.035), mats.bezelRidge);
+          floppyEject.position.set(0.14, 0.94, 0.648);
+          tower.add(floppyEject);
+
+          // Floppy Activity LED
+          this.floppyLedMat = new THREE.MeshStandardMaterial({
+            color: '#445533',
+            emissive: '#9DFF7A',
+            emissiveIntensity: 0.05,
+            roughness: 0.3
+          });
+          const floppyLed = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.02), this.floppyLedMat);
+          floppyLed.position.set(-0.16, 0.94, 0.645);
+          tower.add(floppyLed);
+
+          // Tower Power Button, Keylock & Status LEDs
+          const towerPwr = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.045), mats.plasticDark);
+          towerPwr.position.set(0.22, 0.66, 0.64);
+          towerPwr.userData = { action: 'power', label: 'Tower Power Switch' };
+          tower.add(towerPwr);
+          this.interactiveMeshes.push(towerPwr);
+
+          const keylock = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.03, 14), mats.metal);
+          keylock.rotation.x = Math.PI / 2;
+          keylock.position.set(0.02, 0.66, 0.635);
+          tower.add(keylock);
+
+          // HDD amber activity LED
+          this.hddLedMat = new THREE.MeshStandardMaterial({
+            color: '#FFCF7B',
+            emissive: '#FFCF7B',
+            emissiveIntensity: 0.6,
+            roughness: 0.25
+          });
+          const hddLed = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.02), this.hddLedMat);
+          hddLed.position.set(-0.22, 0.68, 0.64);
+          tower.add(hddLed);
+
+          // Lower front ventilation louvers
+          for (let i = 0; i < 8; i++) {
+            const louver = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.024, 0.025), mats.darkRecess);
+            louver.position.set(0, 0.16 + i * 0.048, 0.632);
+            tower.add(louver);
+          }
+
+          this.towerGroup = tower;
+          this.scene.add(tower);
+        },
+
+        buildKeyboard() {
+          const mats = this.getBeigeMaterials();
+          const kb = new THREE.Group();
+          kb.position.set(-0.22, this.keyboardBaseY, 0.94);
+          kb.rotation.x = 0.085;
+
+          // Wedge-shaped mechanical keyboard chassis
+          const base = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.09, 0.78), mats.plastic);
+          base.castShadow = true;
+          base.receiveShadow = true;
+          kb.add(base);
+
+          // Recessed keywell plate
+          const well = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.02, 0.66), mats.bezelRidge);
+          well.position.set(0, 0.042, 0.02);
+          kb.add(well);
+
+          // Num / Caps / Scroll Lock status LEDs
+          const ledColors = ['#9DFF7A', '#3D4A35', '#3D4A35'];
+          ledColors.forEach((col, i) => {
+            const l = new THREE.Mesh(
+              new THREE.BoxGeometry(0.036, 0.012, 0.016),
+              new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: i === 0 ? 1.2 : 0.1 })
+            );
+            l.position.set(0.76 + i * 0.085, 0.052, -0.31);
+            kb.add(l);
+          });
+
+          // Sculpted keycap helper
+          const addKey = (x, z, w, label, code) => {
+            const capGeo = new THREE.BoxGeometry(w, 0.058, 0.082);
+            const sideMat = mats.plasticDark;
+            const topMat = new THREE.MeshStandardMaterial({
+              map: ProceduralTextures.createKeycapTexture(label),
+              roughness: 0.55,
+              metalness: 0.02
+            });
+            const keyMesh = new THREE.Mesh(capGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+            const baseY = 0.072;
+            keyMesh.position.set(x, baseY, z);
+            keyMesh.castShadow = true;
+            keyMesh.receiveShadow = true;
+            keyMesh.userData = { action: 'key', code, label: `Key [${label}]` };
+            kb.add(keyMesh);
+            this.interactiveMeshes.push(keyMesh);
+            this.keyMap.set(code, { mesh: keyMesh, baseY, targetY: baseY, topMat });
+          };
+
+          // Row 0: Esc + Function keys
+          addKey(-0.92, -0.25, 0.095, 'ESC', 'Escape');
+          for (let f = 1; f <= 8; f++) {
+            addKey(-0.72 + (f - 1) * 0.115, -0.25, 0.092, `F${f}`, `F${f}`);
+          }
+          addKey(0.32, -0.25, 0.11, 'BIOS', 'KeyB');
+
+          // Row 1: Number row + Backspace
+          const numRow = [
+            ['1', 'Digit1'], ['2', 'Digit2'], ['3', 'Digit3'], ['4', 'Digit4'], ['5', 'Digit5'],
+            ['6', 'Digit6'], ['7', 'Digit7'], ['8', 'Digit8'], ['9', 'Digit9'], ['0', 'Digit0'],
+            ['-', 'Minus'], ['=', 'Equal']
+          ];
+          numRow.forEach(([lbl, code], i) => {
+            addKey(-0.92 + i * 0.104, -0.14, 0.088, lbl, code);
+          });
+          addKey(0.37, -0.14, 0.18, 'BKSP', 'Backspace');
+
+          // Row 2: QWERTY
+          const qRow = ['Q','W','E','R','T','Y','U','I','O','P'];
+          addKey(-0.90, -0.035, 0.125, 'TAB', 'Tab');
+          qRow.forEach((ch, i) => {
+            addKey(-0.75 + i * 0.104, -0.035, 0.088, ch, `Key${ch}`);
+          });
+          addKey(0.32, -0.035, 0.11, '[', 'BracketLeft');
+          addKey(0.44, -0.035, 0.11, '\\', 'Backslash');
+
+          // Row 3: ASDF + Enter
+          const aRow = ['A','S','D','F','G','H','J','K','L'];
+          addKey(-0.88, 0.07, 0.15, 'CAPS', 'CapsLock');
+          aRow.forEach((ch, i) => {
+            addKey(-0.71 + i * 0.104, 0.07, 0.088, ch, `Key${ch}`);
+          });
+          addKey(0.24, 0.07, 0.088, ';', 'Semicolon');
+          addKey(0.40, 0.07, 0.19, 'ENTER', 'Enter');
+
+          // Row 4: ZXCV + Shift
+          const zRow = ['Z','X','C','V','B','N','M'];
+          addKey(-0.86, 0.175, 0.18, 'SHFT', 'ShiftLeft');
+          zRow.forEach((ch, i) => {
+            addKey(-0.66 + i * 0.104, 0.175, 0.088, ch, `Key${ch}`);
+          });
+          addKey(0.07, 0.175, 0.088, ',', 'Comma');
+          addKey(0.175, 0.175, 0.088, '.', 'Period');
+          addKey(0.28, 0.175, 0.088, '/', 'Slash');
+          addKey(0.42, 0.175, 0.15, 'SHFT', 'ShiftRight');
+
+          // Row 5: Ctrl, Alt, Space, Alt, Ctrl
+          addKey(-0.89, 0.28, 0.13, 'CTRL', 'ControlLeft');
+          addKey(-0.73, 0.28, 0.13, 'ALT', 'AltLeft');
+          addKey(-0.22, 0.28, 0.78, 'SPACE', 'Space');
+          addKey(0.29, 0.28, 0.13, 'ALT', 'AltRight');
+          addKey(0.44, 0.28, 0.13, 'CTRL', 'ControlRight');
+
+          // Arrow Cluster (Right side)
+          addKey(0.74, 0.175, 0.09, '▲', 'ArrowUp');
+          addKey(0.635, 0.28, 0.09, '◀', 'ArrowLeft');
+          addKey(0.74, 0.28, 0.09, '▼', 'ArrowDown');
+          addKey(0.845, 0.28, 0.09, '▶', 'ArrowRight');
+
+          // Compact Numpad (Far right)
+          const numpad = [
+            ['7', 'Numpad7', 0.64, -0.14], ['8', 'Numpad8', 0.75, -0.14], ['9', 'Numpad9', 0.86, -0.14],
+            ['4', 'Numpad4', 0.64, -0.035], ['5', 'Numpad5', 0.75, -0.035], ['6', 'Numpad6', 0.86, -0.035],
+            ['1', 'Numpad1', 0.64, 0.07], ['2', 'Numpad2', 0.75, 0.07], ['3', 'Numpad3', 0.86, 0.07]
+          ];
+          numpad.forEach(([lbl, code, kx, kz]) => addKey(kx, kz, 0.086, lbl, code));
+
+          // PS/2 Keyboard Cable going back toward tower
+          const cablePts = [
+            new THREE.Vector3(0.45, 0.02, -0.38),
+            new THREE.Vector3(0.55, 0.02, -0.78),
+            new THREE.Vector3(1.15, 0.04, -0.95),
+            new THREE.Vector3(1.52, 0.18, -0.82)
+          ];
+          const cableCurve = new THREE.CatmullRomCurve3(cablePts);
+          const cableMesh = new THREE.Mesh(
+            new THREE.TubeGeometry(cableCurve, 20, 0.015, 8, false),
+            mats.bezelRidge
+          );
+          kb.add(cableMesh);
+
+          this.keyboardGroup = kb;
+          this.scene.add(kb);
+        },
+
+        buildMouse() {
+          const mats = this.getBeigeMaterials();
+
+          // Retro textured mouse pad
+          const pad = new THREE.Mesh(
+            new THREE.BoxGeometry(0.76, 0.016, 0.66),
+            new THREE.MeshStandardMaterial({ color: '#24231F', roughness: 0.92, metalness: 0.02 })
+          );
+          pad.position.set(this.mousePadCenter.x, 0.008, this.mousePadCenter.z);
+          pad.receiveShadow = true;
+          this.scene.add(pad);
+
+          // Sculpted ergonomic 1990s wired beige mouse
+          const mouse = new THREE.Group();
+          mouse.position.set(this.mousePadCenter.x, 0.018, this.mousePadCenter.z);
+
+          // Lower base skirt
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.035, 24), mats.plasticDark);
+          base.scale.set(0.88, 1, 1.38);
+          base.position.set(0, 0.018, 0);
+          base.castShadow = true;
+          mouse.add(base);
+
+          // Smooth curved palm dome
+          const domeGeo = new THREE.SphereGeometry(0.15, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+          const dome = new THREE.Mesh(domeGeo, mats.plastic);
+          dome.scale.set(0.88, 0.68, 1.36);
+          dome.position.set(0, 0.028, 0.01);
+          dome.castShadow = true;
+          dome.receiveShadow = true;
+          mouse.add(dome);
+
+          // Hinged Left & Right Click Buttons
+          const btnGeo = new THREE.BoxGeometry(0.102, 0.024, 0.145);
+          this.mouseLeftBtn = new THREE.Mesh(btnGeo, mats.plastic);
+          this.mouseLeftBtn.position.set(-0.058, 0.088, -0.095);
+          this.mouseLeftBtn.rotation.x = 0.22;
+          this.mouseLeftBtn.castShadow = true;
+          mouse.add(this.mouseLeftBtn);
+
+          this.mouseRightBtn = new THREE.Mesh(btnGeo, mats.plastic);
+          this.mouseRightBtn.position.set(0.058, 0.088, -0.095);
+          this.mouseRightBtn.rotation.x = 0.22;
+          this.mouseRightBtn.castShadow = true;
+          mouse.add(this.mouseRightBtn);
+
+          // Ribbed Scroll Wheel
+          this.mouseWheel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.022, 0.022, 0.024, 16),
+            mats.darkRecess
+          );
+          this.mouseWheel.rotation.z = Math.PI / 2;
+          this.mouseWheel.position.set(0, 0.096, -0.098);
+          mouse.add(this.mouseWheel);
+
+          this.mouseGroup = mouse;
+          this.scene.add(mouse);
+
+          // Live-connected mouse cord (dynamically updated as mouse moves)
+          const cordMat = new THREE.MeshStandardMaterial({ color: '#5A564D', roughness: 0.78 });
+          this.mouseCordMesh = new THREE.Mesh(new THREE.BufferGeometry(), cordMat);
+          this.scene.add(this.mouseCordMesh);
+          this.updateMouseCord();
+        },
+
+        buildCoffeeMug() {
+          const mug = new THREE.Group();
+          mug.position.copy(this.coffeeHomePos);
+
+          const ceramic = new THREE.MeshStandardMaterial({
+            color: '#D8C7A5',
+            roughness: 0.24,
+            metalness: 0.04
+          });
+          const rimMat = new THREE.MeshStandardMaterial({
+            color: '#577C58',
+            roughness: 0.28,
+            metalness: 0.08
+          });
+          const coffeeMat = new THREE.MeshStandardMaterial({
+            color: '#28130C',
+            roughness: 0.18,
+            metalness: 0.02
+          });
+
+          const profile = [
+            new THREE.Vector2(0.095, 0.008),
+            new THREE.Vector2(0.115, 0.016),
+            new THREE.Vector2(0.14, 0.235),
+            new THREE.Vector2(0.13, 0.25),
+            new THREE.Vector2(0.111, 0.235),
+            new THREE.Vector2(0.092, 0.042),
+            new THREE.Vector2(0, 0.042)
+          ];
+          const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 32), ceramic);
+          body.castShadow = true;
+          body.receiveShadow = true;
+          body.userData = { action: 'coffee', label: 'Grab mug; drag over keyboard to spill coffee' };
+          mug.add(body);
+          this.interactiveMeshes.push(body);
+
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.008, 8, 32), rimMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = 0.244;
+          mug.add(rim);
+
+          const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.108, 32), coffeeMat);
+          coffee.rotation.x = -Math.PI / 2;
+          coffee.position.y = 0.211;
+          mug.add(coffee);
+
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.019, 10, 24), ceramic);
+          handle.position.set(0.145, 0.135, 0);
+          handle.castShadow = true;
+          handle.userData = { action: 'coffee', label: 'Grab mug; drag over keyboard to spill coffee' };
+          mug.add(handle);
+          this.interactiveMeshes.push(handle);
+
+          this.coffeeGroup = mug;
+          this.scene.add(mug);
+        },
+
+        getCoffeeSpillTarget(position) {
+          const overKeyboard = position.x > -1.28 && position.x < 0.92 && position.z > 0.46 && position.z < 1.38;
+          if (overKeyboard) {
+            return { x: position.x, z: position.z, y: this.keyboardBaseY + 0.112, label: 'keyboard' };
+          }
+
+          const overTower = position.x > 0.98 && position.x < 1.76 && position.z > -0.63 && position.z < 0.48;
+          if (overTower) {
+            return { x: position.x, z: position.z, y: 1.72, label: 'PC tower' };
+          }
+
+          return null;
+        },
+
+        spillCoffee(target) {
+          if (!target || this.coffeeState === 'SPILLED') return;
+
+          const spill = new THREE.Group();
+          spill.position.set(target.x, target.y, target.z);
+          const stainMat = new THREE.MeshBasicMaterial({
+            color: '#3A180A',
+            transparent: true,
+            opacity: 0.88,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2
+          });
+          const stainShapes = [
+            [0, 0, 0.18, 0.105],
+            [-0.12, 0.045, 0.085, 0.065],
+            [0.11, -0.055, 0.075, 0.055],
+            [0.19, 0.035, 0.035, 0.03],
+            [-0.21, -0.03, 0.03, 0.025]
+          ];
+          stainShapes.forEach(([x, z, sx, sz]) => {
+            const stain = new THREE.Mesh(new THREE.CircleGeometry(1, 24), stainMat);
+            stain.rotation.x = -Math.PI / 2;
+            stain.position.set(x, 0.003, z);
+            stain.scale.set(sx, sz, 1);
+            spill.add(stain);
+          });
+          this.scene.add(spill);
+          this.coffeeState = 'SPILLED';
+          this.coffeeTiltTarget = 0.92;
+
+          const tooltip = document.getElementById('hw-tooltip');
+          if (tooltip) {
+            tooltip.textContent = `Coffee spilled on the ${target.label}!`;
+            tooltip.style.left = `${window.innerWidth * 0.5}px`;
+            tooltip.style.top = `${window.innerHeight * 0.68}px`;
+            tooltip.style.opacity = '1';
+            setTimeout(() => { tooltip.style.opacity = '0'; }, 1800);
+          }
+        },
+
+        updateMouseCord() {
+          if (!this.mouseGroup || !this.mouseCordMesh) return;
+          const mx = this.mouseGroup.position.x;
+          const mz = this.mouseGroup.position.z;
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(mx, 0.045, mz - 0.19),
+            new THREE.Vector3(mx + 0.04, 0.025, mz - 0.45),
+            new THREE.Vector3(1.62, 0.03, 0.18),
+            new THREE.Vector3(1.58, 0.14, -0.78)
+          ]);
+          const newGeo = new THREE.TubeGeometry(curve, 18, 0.011, 8, false);
+          if (this.mouseCordMesh.geometry) this.mouseCordMesh.geometry.dispose();
+          this.mouseCordMesh.geometry = newGeo;
+        },
+
+        buildFloppyDisk() {
+          const floppy = new THREE.Group();
+          floppy.position.copy(this.floppyHomePos);
+          floppy.rotation.y = 0.18;
+
+          // The distinctive red last-backup disk is the recovery story's key object.
+          const shellMat = new THREE.MeshStandardMaterial({ color: '#A8201D', roughness: 0.48, metalness: 0.08 });
+          const shell = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.38), shellMat);
+          shell.castShadow = true;
+          shell.receiveShadow = true;
+          shell.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          floppy.add(shell);
+          this.interactiveMeshes.push(shell);
+
+          // Metallic sliding shutter
+          const shutterMat = new THREE.MeshStandardMaterial({ color: '#C2C0B8', roughness: 0.25, metalness: 0.85 });
+          const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.12), shutterMat);
+          shutter.position.set(0.02, 0.001, -0.13);
+          shutter.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          floppy.add(shutter);
+          this.interactiveMeshes.push(shutter);
+
+          // Printed Recovery Label
+          const labelMat = new THREE.MeshStandardMaterial({
+            map: ProceduralTextures.createFloppyLabel(),
+            roughness: 0.72
+          });
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.21), labelMat);
+          label.rotation.x = -Math.PI / 2;
+          label.position.set(0, 0.012, 0.06);
+          label.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          floppy.add(label);
+          this.interactiveMeshes.push(label);
+
+          this.floppyGroup = floppy;
+          this.scene.add(floppy);
+        },
+
+        buildPOVHand() {
+          // First-Person POV Right Hand & Forearm for classic 90s CRT percussive maintenance
+          const handRoot = new THREE.Group();
+          const hand = new THREE.Group();
+          const skinMat = new THREE.MeshStandardMaterial({ color: '#D7A37E', roughness: 0.62, metalness: 0.02 });
+          const sleeveMat = new THREE.MeshStandardMaterial({ color: '#2B2B28', roughness: 0.88 });
+          const cuffMat = new THREE.MeshStandardMaterial({ color: '#3E3A32', roughness: 0.85 });
+
+          // Forearm & jacket sleeve
+          const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.135, 0.95, 16), sleeveMat);
+          forearm.rotation.x = Math.PI / 2;
+          forearm.position.set(0, -0.02, 0.74);
+          forearm.castShadow = true;
+          hand.add(forearm);
+
+          const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.115, 0.12, 16), cuffMat);
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.set(0, -0.015, 0.27);
+          hand.add(cuff);
+
+          // Wrist & Palm
+          const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.096, 0.14, 14), skinMat);
+          wrist.rotation.x = Math.PI / 2;
+          wrist.position.set(0, -0.01, 0.17);
+          hand.add(wrist);
+
+          const palm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.085, 0.28), skinMat);
+          palm.position.set(0, 0, 0);
+          palm.castShadow = true;
+          hand.add(palm);
+
+          // Four slightly curled fingers
+          const fingerXs = [-0.095, -0.032, 0.032, 0.095];
+          const fingerLens = [0.21, 0.24, 0.22, 0.18];
+          fingerXs.forEach((fx, i) => {
+            const len = fingerLens[i];
+            const finger = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.052, len), skinMat);
+            finger.position.set(fx, -0.012, -0.14 - len * 0.45);
+            finger.rotation.x = 0.14;
+            finger.castShadow = true;
+            hand.add(finger);
+          });
+
+          // Thumb
+          const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.052, 0.16), skinMat);
+          thumb.position.set(-0.155, -0.02, -0.03);
+          thumb.rotation.y = 0.55;
+          thumb.rotation.z = 0.15;
+          thumb.castShadow = true;
+          hand.add(thumb);
+
+          this.proceduralHandGroup = hand;
+          handRoot.add(hand);
+          handRoot.visible = false;
+          this.povHandGroup = handRoot;
+          this.scene.add(handRoot);
+        },
+
+        triggerDestroySequence() {
+          if (this.isDestroyed) {
+            this.rebuildPC();
+            return;
+          }
+          if (this.isDetonating) return;
+          this.isDetonating = true;
+
+          RecoveryOS.showDestroyWarning();
+          RecoveryOS.setScreenFlicker(true);
+          SoundEngine.playBeep(880, 0.08, 0.08, 'sawtooth');
+          setTimeout(() => SoundEngine.playBeep(1120, 0.08, 0.08, 'sawtooth'), 180);
+          setTimeout(() => SoundEngine.playBeep(1480, 0.12, 0.09, 'sawtooth'), 360);
+
+          setTimeout(() => {
+            this.detonatePC();
+          }, 620);
+        },
+
+        initSmokeOverlay() {
+          this.smokeCanvas = document.getElementById('smoke-overlay');
+          if (!this.smokeCanvas) return;
+          this.smokeCtx = this.smokeCanvas.getContext('2d');
+          if (!this.smokeCtx) return;
+
+          this.smokeCanvas.addEventListener('pointerdown', (e) => {
+            if (!this.smokeActive || e.button !== 0) return;
+            e.preventDefault();
+            this.smokeWiping = true;
+            this.smokeCanvas.setPointerCapture(e.pointerId);
+            const point = { x: e.clientX, y: e.clientY };
+            this.smokeWipePaths.push([point]);
+            this.markSmokeWiped(point.x, point.y);
+          });
+          this.smokeCanvas.addEventListener('pointermove', (e) => {
+            if (!this.smokeActive || !this.smokeWiping) return;
+            const path = this.smokeWipePaths[this.smokeWipePaths.length - 1];
+            const last = path[path.length - 1];
+            if (Math.hypot(e.clientX - last.x, e.clientY - last.y) < 10) return;
+            const point = { x: e.clientX, y: e.clientY };
+            path.push(point);
+            this.markSmokeWiped(point.x, point.y);
+          });
+          const finishWiping = () => { this.smokeWiping = false; };
+          this.smokeCanvas.addEventListener('pointerup', finishWiping);
+          this.smokeCanvas.addEventListener('pointercancel', finishWiping);
+        },
+
+        markSmokeWiped(x, y) {
+          const cols = Math.ceil(window.innerWidth / this.smokeGridSize);
+          const rows = Math.ceil(window.innerHeight / this.smokeGridSize);
+          const radius = 72;
+          const minCol = Math.max(0, Math.floor((x - radius) / this.smokeGridSize));
+          const maxCol = Math.min(cols - 1, Math.floor((x + radius) / this.smokeGridSize));
+          const minRow = Math.max(0, Math.floor((y - radius) / this.smokeGridSize));
+          const maxRow = Math.min(rows - 1, Math.floor((y + radius) / this.smokeGridSize));
+          for (let row = minRow; row <= maxRow; row++) {
+            for (let col = minCol; col <= maxCol; col++) {
+              const cx = (col + 0.5) * this.smokeGridSize;
+              const cy = (row + 0.5) * this.smokeGridSize;
+              if (Math.hypot(cx - x, cy - y) <= radius + this.smokeGridSize * 0.5) {
+                this.smokeWipeCells.add(row * cols + col);
+              }
+            }
+          }
+          if (this.smokeWipeCells.size >= cols * rows * 0.72) {
+            this.stopSmokeOverlay();
+          }
+        },
+
+        startSmokeOverlay() {
+          if (!this.smokeCanvas || !this.smokeCtx) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+          this.smokeCanvas.width = Math.round(window.innerWidth * dpr);
+          this.smokeCanvas.height = Math.round(window.innerHeight * dpr);
+          this.smokeCanvas.style.display = 'block';
+          this.smokeCanvas.style.pointerEvents = 'auto';
+          this.smokeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          this.smokeActive = true;
+          this.smokeWiping = false;
+          this.smokeTime = 0;
+          this.smokeWipePaths = [];
+          this.smokeWipeCells.clear();
+        },
+
+        stopSmokeOverlay() {
+          this.smokeActive = false;
+          this.smokeWiping = false;
+          if (this.smokeCanvas) {
+            this.smokeCanvas.style.display = 'none';
+            this.smokeCanvas.style.pointerEvents = 'none';
+          }
+          this.smokeWipePaths = [];
+          this.smokeWipeCells.clear();
+        },
+
+        updateSmokeOverlay(delta) {
+          if (!this.smokeActive || !this.smokeCtx) return;
+          const ctx = this.smokeCtx;
+          const width = window.innerWidth;
+          const height = window.innerHeight;
+          this.smokeTime += delta;
+          ctx.clearRect(0, 0, width, height);
+          ctx.fillStyle = 'rgba(3, 4, 6, 0.72)';
+          ctx.fillRect(0, 0, width, height);
+
+          const puffs = [
+            [0.12, 0.78, 0.42], [0.32, 0.42, 0.38], [0.55, 0.72, 0.47],
+            [0.76, 0.38, 0.42], [0.94, 0.76, 0.38], [0.48, 0.12, 0.34]
+          ];
+          puffs.forEach(([px, py, scale], i) => {
+            const drift = Math.sin(this.smokeTime * 0.32 + i * 1.7);
+            const x = width * px + drift * width * 0.025;
+            const y = height * py + Math.cos(this.smokeTime * 0.24 + i) * height * 0.025;
+            const radius = Math.max(width, height) * scale;
+            const gradient = ctx.createRadialGradient(x, y, radius * 0.04, x, y, radius);
+            gradient.addColorStop(0, 'rgba(5, 6, 8, 0.74)');
+            gradient.addColorStop(0.42, 'rgba(14, 16, 19, 0.58)');
+            gradient.addColorStop(0.72, 'rgba(9, 10, 12, 0.28)');
+            gradient.addColorStop(1, 'rgba(5, 6, 8, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+          });
+
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 144;
+          this.smokeWipePaths.forEach((path) => {
+            if (!path.length) return;
+            ctx.beginPath();
+            ctx.moveTo(path[0].x, path[0].y);
+            if (path.length === 1) {
+              ctx.arc(path[0].x, path[0].y, 72, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              path.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+              ctx.stroke();
+            }
+          });
+          ctx.globalCompositeOperation = 'source-over';
+        },
+
+        detonatePC() {
+          this.isDetonating = false;
+          this.isDestroyed = true;
+          this.cameraShake = 1.65;
+          RecoveryOS.setScreenFlicker(false);
+          SoundEngine.playExplosion();
+
+          // Hide projected HTML CRT screen since monitor has shattered
+          const crtFrame = document.getElementById('crt-screen-frame');
+          if (crtFrame) crtFrame.style.display = 'none';
+          this.startSmokeOverlay();
+
+          const dLbl = document.getElementById('destroy-btn-label');
+          if (dLbl) dLbl.textContent = 'REBUILD PC';
+
+          // Explosion flash light
+          if (!this.blastFlashLight) {
+            this.blastFlashLight = new THREE.PointLight('#FF9A3C', 14, 14, 1.5);
+            this.blastFlashLight.position.set(0.1, 1.1, 0.2);
+            this.scene.add(this.blastFlashLight);
+          } else {
+            this.blastFlashLight.intensity = 14;
+          }
+
+          // Collect hardware groups & keycaps to blast outward with physics
+          this.blastPieces = [];
+          const registerPiece = (obj, power = 1.0) => {
+            if (!obj) return;
+            if (!obj.userData.origPos) {
+              obj.userData.origPos = obj.position.clone();
+              obj.userData.origRot = obj.rotation.clone();
+            }
+            const dirX = (obj.position.x + (Math.random() - 0.5) * 1.6);
+            const dirZ = (obj.position.z + (Math.random() - 0.5) * 1.6);
+            this.blastPieces.push({
+              obj,
+              vel: new THREE.Vector3(
+                dirX * (2.6 + Math.random() * 3.8) * power,
+                (3.6 + Math.random() * 5.2) * power,
+                dirZ * (2.6 + Math.random() * 3.8) * power
+              ),
+              rotVel: new THREE.Vector3(
+                (Math.random() - 0.5) * 14,
+                (Math.random() - 0.5) * 14,
+                (Math.random() - 0.5) * 14
+              )
+            });
+          };
+
+          // Blast monitor head, stand pieces, tower pieces, keyboard, mouse, floppy & keycaps!
+          if (this.monitorStandGroup) {
+            this.monitorStandGroup.children.forEach((child) => registerPiece(child, 1.15));
+          }
+          if (this.towerGroup) {
+            this.towerGroup.children.forEach((child) => registerPiece(child, 1.05));
+          }
+          if (this.keyboardGroup) {
+            registerPiece(this.keyboardGroup, 0.9);
+            this.keyMap.forEach((k) => registerPiece(k.mesh, 1.55));
+          }
+          registerPiece(this.mouseGroup, 1.35);
+          registerPiece(this.floppyGroup, 1.4);
+
+          // Spawn 130 glowing amber/orange/red spark & debris particles
+          const sparkGeo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
+          const sparkColors = ['#FFCF7B', '#FF8C3B', '#FF4D2A', '#FFF2C6', '#33302A'];
+          for (let i = 0; i < 130; i++) {
+            const col = sparkColors[i % sparkColors.length];
+            const mat = new THREE.MeshBasicMaterial({
+              color: col,
+              transparent: true,
+              opacity: 1
+            });
+            const m = new THREE.Mesh(sparkGeo, mat);
+            m.position.set(
+              (Math.random() - 0.5) * 1.4,
+              0.4 + Math.random() * 1.1,
+              (Math.random() - 0.5) * 0.9
+            );
+            const speed = 4.5 + Math.random() * 8.5;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI * 0.65;
+            this.scene.add(m);
+            this.blastSparks.push({
+              mesh: m,
+              vel: new THREE.Vector3(
+                Math.sin(phi) * Math.cos(theta) * speed,
+                Math.cos(phi) * speed + 2.2,
+                Math.sin(phi) * Math.sin(theta) * speed
+              ),
+              life: 1.0,
+              decay: 0.35 + Math.random() * 0.55
+            });
+          }
+
+          if (this.crtGlowLight) this.crtGlowLight.intensity = 0;
+          RecoveryOS.announce('Workstation destroyed! Press Rebuild PC to restore.');
+        },
+
+        rebuildPC() {
+          this.isDestroyed = false;
+          this.isDetonating = false;
+          this.cameraShake = 0;
+          this.stopSmokeOverlay();
+
+          // Restore all exploded hardware parts back to exact original transforms
+          this.blastPieces.forEach(({ obj }) => {
+            if (obj.userData.origPos) obj.position.copy(obj.userData.origPos);
+            if (obj.userData.origRot) obj.rotation.copy(obj.userData.origRot);
+          });
+          this.blastPieces = [];
+
+          // Clean up sparks
+          this.blastSparks.forEach((s) => {
+            this.scene.remove(s.mesh);
+            if (s.mesh.material) s.mesh.material.dispose();
+          });
+          this.blastSparks = [];
+
+          if (this.blastFlashLight) this.blastFlashLight.intensity = 0;
+          this.updateMouseCord();
+
+          const crtFrame = document.getElementById('crt-screen-frame');
+          if (crtFrame) crtFrame.style.display = 'flex';
+
+          const dLbl = document.getElementById('destroy-btn-label');
+          if (dLbl) dLbl.textContent = 'DESTROY';
+
+          RecoveryOS.startBootSequence();
+          RecoveryOS.announce('Workstation rebuilt and rebooting.');
+        },
+
+        loadBundledHandGLB() {
+          if (typeof THREE.GLTFLoader === 'undefined') return;
+
+          const loader = new THREE.GLTFLoader();
+          if (typeof THREE.DRACOLoader !== 'undefined') {
+            const dracoLoader = new THREE.DRACOLoader();
+            dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
+            loader.setDRACOLoader(dracoLoader);
+          }
+
+          loader.load(
+            './human_hand_2.glb',
+            (gltf) => this.installHandGLB(gltf, 'human_hand_2.glb', false),
+            undefined,
+            (err) => {
+              console.error('Failed to load bundled human hand GLB:', err);
+            }
+          );
+        },
+
+        loadCustomHandGLB(arrayBuffer, fileName = 'hand.glb') {
+          if (typeof THREE.GLTFLoader === 'undefined') {
+            RecoveryOS.announce('GLTFLoader not available.');
+            return;
+          }
+
+          const loader = new THREE.GLTFLoader();
+          if (typeof THREE.DRACOLoader !== 'undefined') {
+            const dracoLoader = new THREE.DRACOLoader();
+            dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
+            loader.setDRACOLoader(dracoLoader);
+          }
+
+          loader.parse(
+            arrayBuffer,
+            '',
+            (gltf) => {
+              this.installHandGLB(gltf, fileName, true);
+            },
+            (err) => {
+              console.error('Failed to parse GLB hand:', err);
+              const lbl = document.getElementById('load-hand-label');
+              if (lbl) lbl.textContent = 'GLB ERROR';
+            }
+          );
+        },
+
+        installHandGLB(gltf, fileName = 'hand.glb', triggerSmack = false) {
+          const model = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+          if (!model) return;
+
+          if (this.customHandModel && this.povHandGroup) {
+            this.povHandGroup.remove(this.customHandModel);
+          }
+
+          if (this.proceduralHandGroup) {
+            this.proceduralHandGroup.visible = false;
+          }
+
+          const skinFallbackMat = new THREE.MeshStandardMaterial({
+            color: '#D7A37E',
+            roughness: 0.58,
+            metalness: 0.03,
+            skinning: true
+          });
+
+          model.traverse((child) => {
+            if (child.isMesh || child.isSkinnedMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              child.frustumCulled = false;
+              if (!child.material || (!child.material.map && child.material.color && child.material.color.getHex() === 0xffffff)) {
+                child.material = skinFallbackMat;
+              }
+            }
+          });
+
+          model.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scaleFactor = 1.15 / maxDim;
+
+          const wrapper = new THREE.Group();
+          model.position.sub(center);
+          wrapper.add(model);
+          wrapper.scale.setScalar(scaleFactor);
+
+          this.customHandModel = wrapper;
+          this.povHandGroup.add(wrapper);
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            this.handMixer = new THREE.AnimationMixer(model);
+            this.handClipAction = this.handMixer.clipAction(gltf.animations[0]);
+            this.handClipAction.setLoop(THREE.LoopRepeat);
+            this.handClipAction.play();
+          } else {
+            this.handMixer = null;
+            this.handClipAction = null;
+          }
+
+          const lbl = document.getElementById('load-hand-label');
+          if (lbl) lbl.textContent = 'HAND GLB: OK';
+
+          RecoveryOS.announce(`Loaded 3D hand model ${fileName}.`);
+          if (triggerSmack) this.triggerSmackSequence();
+        },
+
+        triggerSmackSequence() {
+          if (RecoveryOS.state === 'OFF' || this.smackState !== 'IDLE') return;
+          this.smackState = 'FLICKER';
+          this.smackTimer = 0;
+          this.smackImpactDone = false;
+          RecoveryOS.setScreenFlicker(true);
+          SoundEngine.playFlickerBuzz();
+          if (this.povHandGroup) {
+            this.povHandGroup.visible = true;
+            this.povHandGroup.position.set(0.35, 1.35, 2.55);
+            this.povHandGroup.rotation.set(0.35, -0.22, -0.18);
+          }
+        },
+
+        updateSmackSequence(delta) {
+          if (this.smackState === 'IDLE') return;
+          this.smackTimer += delta;
+
+          if (this.smackState === 'FLICKER') {
+            // Hand enters POV and winds up above the flickering CRT monitor
+            const t = Math.min(1, this.smackTimer / 0.85);
+            const ease = 1 - Math.pow(1 - t, 3);
+            if (this.povHandGroup) {
+              this.povHandGroup.position.set(
+                THREE.MathUtils.lerp(0.45, -0.12, ease),
+                THREE.MathUtils.lerp(1.25, 2.32, ease),
+                THREE.MathUtils.lerp(2.65, 0.32, ease)
+              );
+              this.povHandGroup.rotation.set(
+                THREE.MathUtils.lerp(0.25, 0.62, ease),
+                THREE.MathUtils.lerp(-0.22, -0.05, ease),
+                THREE.MathUtils.lerp(-0.18, 0.06, ease)
+              );
+            }
+            if (this.crtGlowLight) {
+              this.crtGlowLight.intensity = 0.25 + Math.random() * 1.1;
+            }
+            if (this.smackTimer >= 0.85) {
+              this.smackState = 'SMASH';
+              this.smackTimer = 0;
+            }
+          } else if (this.smackState === 'SMASH') {
+            // Fast downward palm smash onto the top of the monitor
+            const t = Math.min(1, this.smackTimer / 0.14);
+            const ease = t * t * t;
+            if (this.povHandGroup) {
+              this.povHandGroup.position.set(
+                -0.12,
+                THREE.MathUtils.lerp(2.32, 1.88, ease),
+                THREE.MathUtils.lerp(0.32, 0.04, ease)
+              );
+              this.povHandGroup.rotation.x = THREE.MathUtils.lerp(0.62, -0.18, ease);
+            }
+            if (t >= 1 && !this.smackImpactDone) {
+              this.smackImpactDone = true;
+              this.monitorShake = 1.0;
+              SoundEngine.playSmackThump();
+              RecoveryOS.setScreenFlicker(false);
+              if (this.crtGlowLight) this.crtGlowLight.intensity = 0.85;
+              this.smackState = 'RETRACT';
+              this.smackTimer = 0;
+            }
+          } else if (this.smackState === 'RETRACT') {
+            // Hold briefly after impact, then pull hand smoothly out of POV
+            if (this.smackTimer > 0.16) {
+              const t = Math.min(1, (this.smackTimer - 0.16) / 0.55);
+              const ease = t * t;
+              if (this.povHandGroup) {
+                this.povHandGroup.position.set(
+                  THREE.MathUtils.lerp(-0.12, 0.55, ease),
+                  THREE.MathUtils.lerp(1.88, 1.05, ease),
+                  THREE.MathUtils.lerp(0.04, 2.75, ease)
+                );
+                this.povHandGroup.rotation.x = THREE.MathUtils.lerp(-0.18, 0.2, ease);
+              }
+              if (t >= 1) {
+                this.smackState = 'IDLE';
+                if (this.povHandGroup) this.povHandGroup.visible = false;
+              }
+            }
+          }
+        },
+
+        keyDown3D(code) {
+          const k = this.keyMap.get(code);
+          if (k) {
+            k.targetY = k.baseY - 0.028;
+            if (k.topMat) {
+              k.topMat.emissive.set('#664C1E');
+              k.topMat.emissiveIntensity = 0.45;
+            }
+          }
+          this.keyboardRecoil = 0.008;
+        },
+
+        keyUp3D(code) {
+          const k = this.keyMap.get(code);
+          if (k) {
+            k.targetY = k.baseY;
+            if (k.topMat) {
+              k.topMat.emissive.set('#000000');
+              k.topMat.emissiveIntensity = 0;
+            }
+          }
+        },
+
+        pulseKey3D(code) {
+          this.keyDown3D(code);
+          setTimeout(() => this.keyUp3D(code), 120);
+        },
+
+        animateMouseClick(button) {
+          if (button === 0) {
+            this.mouseLeftPress = 1;
+          } else if (button === 2) {
+            this.mouseRightPress = 1;
+          }
+        },
+
+        animateMouseWheel(deltaY) {
+          if (this.mouseWheel) {
+            this.mouseWheel.rotation.x += Math.sign(deltaY) * 0.45;
+          }
+        },
+
+        updateMousePosition(nx, ny) {
+          // Constrain 3D mouse smoothly within the mouse pad bounds
+          this.mouseTargetX = this.mousePadCenter.x + THREE.MathUtils.clamp(nx * 0.24, -0.22, 0.22);
+          this.mouseTargetZ = this.mousePadCenter.z + THREE.MathUtils.clamp(ny * 0.20, -0.18, 0.18);
+        },
+
+        triggerFloppyInsert() {
+          if (this.floppyState === 'INSERTING' || this.floppyState === 'INSERTED') {
+            RecoveryOS.currentDir = 'C:\\RECOVERED\\';
+            RecoveryOS.state = 'EXPLORER';
+            RecoveryOS.render();
+            return;
+          }
+          this.floppyState = 'INSERTING';
+          this.floppyInsertT = 0;
+          SoundEngine.playFloppySeek();
+          RecoveryOS.showFloppyReading();
+        },
+
+        setMonitorPower(isOn) {
+          if (this.powerLedMat) {
+            this.powerLedMat.emissiveIntensity = isOn ? 1.5 : 0.02;
+            this.powerLedMat.color.set(isOn ? '#9DFF7A' : '#2E3A2A');
+          }
+          if (this.crtGlowLight) {
+            this.crtGlowLight.intensity = isOn ? 0.85 : 0;
+          }
+          if (this.crtScreenMesh && this.crtScreenMesh.material) {
+            this.crtScreenMesh.material.emissiveIntensity = isOn ? 0.35 : 0.0;
+          }
+          const dot = document.getElementById('hud-status-dot');
+          if (dot) dot.style.opacity = isOn ? '1' : '0.25';
+        },
+
+        projectCRTScreen() {
+          const frame = document.getElementById('crt-screen-frame');
+          if (!frame || !this.crtScreenMesh || !this.camera) return;
+
+          this.crtScreenMesh.updateWorldMatrix(true, false);
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          const projected = [];
+
+          for (let i = 0; i < 4; i++) {
+            const worldPt = this.crtCornersLocal[i].clone().applyMatrix4(this.crtScreenMesh.matrixWorld);
+            worldPt.project(this.camera);
+            if (worldPt.z > 1) {
+              frame.style.visibility = 'hidden';
+              return;
+            }
+            projected.push([(worldPt.x * 0.5 + 0.5) * w, (-worldPt.y * 0.5 + 0.5) * h]);
+          }
+
+          const matStr = ScreenProjector.computeMatrix3d(640, 480, projected);
+          if (matStr) {
+            frame.style.visibility = 'visible';
+            frame.style.transform = matStr;
+          }
+        },
+
+        bindPointerEvents() {
+          const dom = this.renderer.domElement;
+          const tooltip = document.getElementById('hw-tooltip');
+
+          const getNDC = (clientX, clientY) => {
+            this.pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            this.pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+          };
+
+          dom.addEventListener('pointerdown', (e) => {
+            getNDC(e.clientX, e.clientY);
+            this.raycaster.setFromCamera(this.pointer, this.camera);
+            const hits = this.raycaster.intersectObjects(this.interactiveMeshes, false);
+
+            if (hits.length > 0) {
+              const obj = hits[0].object;
+              const act = obj.userData.action;
+
+              if (act === 'coffee' && this.coffeeState !== 'SPILLED') {
+                this.coffeeState = 'DRAGGING';
+                this.coffeeTiltTarget = 0;
+                dom.setPointerCapture(e.pointerId);
+                const hitPt = new THREE.Vector3();
+                if (this.raycaster.ray.intersectPlane(this.coffeeDragPlane, hitPt)) {
+                  this.coffeeDragOffset.copy(this.coffeeGroup.position).sub(hitPt);
+                }
+                dom.style.cursor = 'grabbing';
+                return;
+              }
+              if (act === 'power') {
+                RecoveryOS.togglePower();
+                return;
+              }
+              if (act === 'cd_eject') {
+                this.cdTrayOpen = !this.cdTrayOpen;
+                SoundEngine.playBeep(this.cdTrayOpen ? 540 : 420, 0.07, 0.05);
+                return;
+              }
+              if (act === 'smack') {
+                this.triggerSmackSequence();
+                return;
+              }
+              if (act === 'floppy_slot') {
+                this.triggerFloppyInsert();
+                return;
+              }
+              if (act === 'key') {
+                const code = obj.userData.code;
+                this.pulseKey3D(code);
+                SoundEngine.playKeyClick();
+                const isB = code === 'KeyB';
+                if (isB && obj.userData.label === 'Key [BIOS]') {
+                  RecoveryOS.openBIOS();
+                } else {
+                  let ch = '';
+                  if (code.startsWith('Key')) ch = code.slice(3);
+                  else if (code.startsWith('Digit')) ch = code.slice(5);
+                  else if (code.startsWith('Numpad')) ch = code.slice(6);
+                  RecoveryOS.handleCommand(code, false, false, ch);
+                }
+                return;
+              }
+              if (act === 'floppy' && this.floppyState === 'IDLE') {
+                this.floppyState = 'DRAGGING';
+                dom.setPointerCapture(e.pointerId);
+                const hitPt = new THREE.Vector3();
+                this.raycaster.ray.intersectPlane(this.dragPlane, hitPt);
+                this.dragOffset.copy(this.floppyGroup.position).sub(hitPt);
+                return;
+              }
+            }
+
+            // Otherwise begin camera orbit drag
+            this.isOrbitDragging = true;
+            this.lastPointerX = e.clientX;
+            this.lastPointerY = e.clientY;
+            dom.setPointerCapture(e.pointerId);
+          });
+
+          dom.addEventListener('pointermove', (e) => {
+            getNDC(e.clientX, e.clientY);
+
+            if (this.coffeeState === 'DRAGGING' && this.coffeeGroup) {
+              this.raycaster.setFromCamera(this.pointer, this.camera);
+              const hitPt = new THREE.Vector3();
+              if (this.raycaster.ray.intersectPlane(this.coffeeDragPlane, hitPt)) {
+                const towerTopHit = this.towerGroup
+                  ? this.raycaster.intersectObject(this.towerGroup, true).find((hit) => hit.face && hit.face.normal.y > 0.95 && hit.point.y > 1.6)
+                  : null;
+                if (towerTopHit) {
+                  this.coffeeGroup.position.set(towerTopHit.point.x, 1.72, towerTopHit.point.z);
+                } else {
+                  this.coffeeGroup.position.set(
+                    THREE.MathUtils.clamp(hitPt.x + this.coffeeDragOffset.x, -2.1, 2.2),
+                    this.coffeeHomePos.y,
+                    THREE.MathUtils.clamp(hitPt.z + this.coffeeDragOffset.z, -1.0, 1.7)
+                  );
+                }
+                const target = this.getCoffeeSpillTarget(this.coffeeGroup.position);
+                this.coffeeTiltTarget = target ? 0.92 : 0;
+                const tooltip = document.getElementById('hw-tooltip');
+                if (tooltip) {
+                  tooltip.textContent = target ? 'Release to pour coffee' : 'Drag over keyboard or PC to pour';
+                  tooltip.style.left = `${e.clientX}px`;
+                  tooltip.style.top = `${e.clientY}px`;
+                  tooltip.style.opacity = '1';
+                }
+              }
+              return;
+            }
+
+            if (this.floppyState === 'DRAGGING' && this.floppyGroup) {
+              this.raycaster.setFromCamera(this.pointer, this.camera);
+              const hitPt = new THREE.Vector3();
+              if (this.raycaster.ray.intersectPlane(this.dragPlane, hitPt)) {
+                this.floppyGroup.position.set(
+                  THREE.MathUtils.clamp(hitPt.x + this.dragOffset.x, -2.0, 2.0),
+                  0.45,
+                  THREE.MathUtils.clamp(hitPt.z + this.dragOffset.z, -0.4, 1.5)
+                );
+                // Detect proximity to floppy drive bay
+                const distToDrive = Math.hypot(
+                  this.floppyGroup.position.x - this.floppySlotPos.x,
+                  this.floppyGroup.position.z - this.floppySlotPos.z
+                );
+                if (distToDrive < 0.55) {
+                  this.triggerFloppyInsert();
+                }
+              }
+              return;
+            }
+
+            if (this.isOrbitDragging) {
+              const dx = e.clientX - this.lastPointerX;
+              const dy = e.clientY - this.lastPointerY;
+              this.lastPointerX = e.clientX;
+              this.lastPointerY = e.clientY;
+              this.targetYaw -= dx * 0.0035;
+              this.targetYaw = THREE.MathUtils.clamp(this.targetYaw, -0.16, 0.16);
+              this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * 0.0025, 0.14, 0.23);
+              return;
+            }
+
+            // Hover tooltip raycast
+            this.raycaster.setFromCamera(this.pointer, this.camera);
+            const hits = this.raycaster.intersectObjects(this.interactiveMeshes, false);
+            if (hits.length > 0 && hits[0].object.userData.label) {
+              dom.style.cursor = ['floppy', 'coffee'].includes(hits[0].object.userData.action) ? 'grab' : 'pointer';
+              if (tooltip) {
+                tooltip.textContent = hits[0].object.userData.label;
+                tooltip.style.left = `${e.clientX}px`;
+                tooltip.style.top = `${e.clientY}px`;
+                tooltip.style.opacity = '1';
+              }
+            } else {
+              dom.style.cursor = 'grab';
+              if (tooltip) tooltip.style.opacity = '0';
+            }
+          });
+
+          const endDrag = () => {
+            this.isOrbitDragging = false;
+            if (this.coffeeState === 'DRAGGING') {
+              const target = this.getCoffeeSpillTarget(this.coffeeGroup.position);
+              if (target) {
+                this.spillCoffee(target);
+              } else {
+                this.coffeeState = 'IDLE';
+                this.coffeeTiltTarget = 0;
+              }
+              dom.style.cursor = 'grab';
+              const tooltip = document.getElementById('hw-tooltip');
+              if (tooltip && !target) tooltip.style.opacity = '0';
+              return;
+            }
+            if (this.floppyState === 'DRAGGING') {
+              const distToDrive = Math.hypot(
+                this.floppyGroup.position.x - this.floppySlotPos.x,
+                this.floppyGroup.position.z - this.floppySlotPos.z
+              );
+              if (distToDrive < 0.75) {
+                this.triggerFloppyInsert();
+              } else {
+                this.floppyState = 'IDLE';
+              }
+            }
+          };
+
+          dom.addEventListener('pointerup', endDrag);
+          dom.addEventListener('pointercancel', endDrag);
+
+          dom.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const minDist = this.isFocusedCRT ? 2.25 : 3.2;
+            const maxDist = this.isFocusedCRT ? 3.25 : 5.2;
+            this.targetDist = THREE.MathUtils.clamp(this.targetDist + e.deltaY * 0.0022, minDist, maxDist);
+          }, { passive: false });
+        },
+
+        onResize() {
+          if (!this.renderer || !this.camera) return;
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+          if (this.smokeActive && this.smokeCanvas) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            this.smokeCanvas.width = Math.round(window.innerWidth * dpr);
+            this.smokeCanvas.height = Math.round(window.innerHeight * dpr);
+            this.smokeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          }
+        },
+
+        animate() {
+          requestAnimationFrame(() => this.animate());
+          const delta = Math.min(this.clock.getDelta(), 0.05);
+          this.updateSmokeOverlay(delta);
+
+          if (this.handMixer && this.povHandGroup && this.povHandGroup.visible) {
+            this.handMixer.update(delta);
+          }
+
+          // Smooth camera damping across the 360-degree yaw wrap.
+          const yawDelta = Math.atan2(Math.sin(this.targetYaw - this.camYaw), Math.cos(this.targetYaw - this.camYaw));
+          this.camYaw += yawDelta * 0.1;
+          this.camYaw = Math.atan2(Math.sin(this.camYaw), Math.cos(this.camYaw));
+          this.camPitch += (this.targetPitch - this.camPitch) * 0.1;
+          this.camDist += (this.targetDist - this.camDist) * 0.1;
+          this.camLookAt.lerp(this.targetLookAt, 0.1);
+
+          const cx = this.camLookAt.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+          const cy = this.camLookAt.y + Math.sin(this.camPitch) * this.camDist;
+          const cz = this.camLookAt.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist;
+          if (this.cameraShake > 0.005) {
+            this.cameraShake *= 0.9;
+            this.camera.position.set(
+              cx + (Math.random() - 0.5) * 0.45 * this.cameraShake,
+              cy + (Math.random() - 0.5) * 0.45 * this.cameraShake,
+              cz + (Math.random() - 0.5) * 0.45 * this.cameraShake
+            );
+          } else {
+            this.camera.position.set(cx, cy, cz);
+          }
+          this.camera.lookAt(this.camLookAt);
+
+          // Step 3D Explosion Physics & Sparks when PC is blasted
+          if (this.isDestroyed) {
+            const gravity = -15.5;
+            this.blastPieces.forEach((p) => {
+              p.vel.y += gravity * delta;
+              p.obj.position.addScaledVector(p.vel, delta);
+              p.obj.rotation.x += p.rotVel.x * delta;
+              p.obj.rotation.y += p.rotVel.y * delta;
+              p.obj.rotation.z += p.rotVel.z * delta;
+
+              // Bounce off studio floor
+              if (p.obj.position.y < 0.06) {
+                p.obj.position.y = 0.06;
+                p.vel.y = Math.abs(p.vel.y) * 0.42;
+                p.vel.x *= 0.78;
+                p.vel.z *= 0.78;
+                p.rotVel.multiplyScalar(0.75);
+              }
+            });
+
+            for (let i = this.blastSparks.length - 1; i >= 0; i--) {
+              const s = this.blastSparks[i];
+              s.vel.y += gravity * 0.85 * delta;
+              s.mesh.position.addScaledVector(s.vel, delta);
+              if (s.mesh.position.y < 0.03) {
+                s.mesh.position.y = 0.03;
+                s.vel.y = Math.abs(s.vel.y) * 0.5;
+              }
+              s.life -= s.decay * delta;
+              s.mesh.material.opacity = Math.max(0, s.life);
+              s.mesh.scale.setScalar(Math.max(0.01, s.life));
+              if (s.life <= 0) {
+                this.scene.remove(s.mesh);
+                s.mesh.material.dispose();
+                this.blastSparks.splice(i, 1);
+              }
+            }
+
+            if (this.blastFlashLight && this.blastFlashLight.intensity > 0.02) {
+              this.blastFlashLight.intensity *= 0.86;
+            }
+          } else {
+            // Update POV Hand Smack & Monitor Recoil
+            this.updateSmackSequence(delta);
+            if (this.monitorGroup && this.monitorShake > 0.001) {
+              this.monitorShake *= 0.84;
+              this.monitorGroup.rotation.x = Math.sin(performance.now() * 0.06) * 0.055 * this.monitorShake;
+              this.monitorGroup.rotation.z = Math.cos(performance.now() * 0.05) * 0.035 * this.monitorShake;
+              this.monitorGroup.position.y = 0.22 - 0.022 * this.monitorShake;
+            } else if (this.monitorGroup) {
+              this.monitorGroup.rotation.x *= 0.85;
+              this.monitorGroup.rotation.z *= 0.85;
+              this.monitorGroup.position.y = 0.22;
+            }
+
+            // Animate 3D Keyboard Keycaps & Micro-recoil
+            this.keyMap.forEach((k) => {
+              k.mesh.position.y += (k.targetY - k.mesh.position.y) * 0.35;
+            });
+            if (this.keyboardGroup) {
+              this.keyboardRecoil *= 0.78;
+              this.keyboardGroup.position.y = this.keyboardBaseY - this.keyboardRecoil;
+            }
+
+            // Animate 3D Mouse Movement, Clicks & Cord
+            if (this.mouseGroup) {
+              const prevX = this.mouseGroup.position.x;
+              const prevZ = this.mouseGroup.position.z;
+              this.mouseGroup.position.x += (this.mouseTargetX - prevX) * 0.18;
+              this.mouseGroup.position.z += (this.mouseTargetZ - prevZ) * 0.18;
+              if (Math.abs(this.mouseGroup.position.x - prevX) > 0.0005 || Math.abs(this.mouseGroup.position.z - prevZ) > 0.0005) {
+                this.updateMouseCord();
+              }
+            }
+            if (this.mouseLeftBtn) {
+              this.mouseLeftPress *= 0.78;
+              this.mouseLeftBtn.position.y = 0.088 - this.mouseLeftPress * 0.012;
+            }
+            if (this.mouseRightBtn) {
+              this.mouseRightPress *= 0.78;
+              this.mouseRightBtn.position.y = 0.088 - this.mouseRightPress * 0.012;
+            }
+
+            // Animate CD-ROM Tray
+            if (this.cdTrayMesh) {
+              const targetZ = this.cdTrayOpen ? 0.78 : 0.42;
+              this.cdTrayMesh.position.z += (targetZ - this.cdTrayMesh.position.z) * 0.16;
+            }
+
+            // Animate Floppy Disk Return / Insertion
+            if (this.floppyGroup) {
+              if (this.floppyState === 'IDLE') {
+                this.floppyGroup.position.lerp(this.floppyHomePos, 0.14);
+                this.floppyGroup.rotation.y += (0.18 - this.floppyGroup.rotation.y) * 0.14;
+                this.floppyGroup.rotation.x += (0 - this.floppyGroup.rotation.x) * 0.14;
+              } else if (this.floppyState === 'INSERTING') {
+                this.floppyInsertT = Math.min(1, this.floppyInsertT + delta * 1.15);
+                if (this.floppyInsertT < 0.55) {
+                  const p = this.floppyInsertT / 0.55;
+                  this.floppyGroup.position.lerpVectors(
+                    this.floppyGroup.position,
+                    new THREE.Vector3(this.floppySlotPos.x, this.floppySlotPos.y, 0.76),
+                    0.18 + p * 0.2
+                  );
+                  this.floppyGroup.rotation.y *= 0.85;
+                } else {
+                  const p = (this.floppyInsertT - 0.55) / 0.45;
+                  this.floppyGroup.position.set(
+                    this.floppySlotPos.x,
+                    this.floppySlotPos.y,
+                    THREE.MathUtils.lerp(0.76, 0.46, p)
+                  );
+                  if (this.floppyInsertT >= 1) {
+                    this.floppyState = 'INSERTED';
+                  }
+                }
+                if (this.floppyLedMat) {
+                  this.floppyLedMat.emissiveIntensity = Math.sin(performance.now() * 0.04) > 0 ? 1.8 : 0.15;
+                }
+              } else if (this.floppyState === 'INSERTED' && this.floppyLedMat) {
+                this.floppyLedMat.emissiveIntensity = 0.25;
+              }
+            }
+          }
+
+          if (this.coffeeGroup) {
+            this.coffeeGroup.rotation.x += (this.coffeeTiltTarget - this.coffeeGroup.rotation.x) * 0.18;
+            if (this.coffeeState === 'IDLE') {
+              this.coffeeGroup.position.lerp(this.coffeeHomePos, 0.14);
+            }
+          }
+
+          // Subtle HDD activity blink
+          if (this.hddLedMat && RecoveryOS.state !== 'OFF') {
+            this.hddLedMat.emissiveIntensity = Math.random() > 0.94 ? 1.6 : 0.35;
+          }
+
+          // Gentle amber bloom breathing on the background 404 text (syncs with CRT flicker)
+          if (this.bloom404HaloMat && this.bloom404CoreMat) {
+            if (this.smackState === 'FLICKER' && !REDUCED_MOTION) {
+              const jitter = 0.45 + Math.random() * 0.55;
+              this.bloom404HaloMat.opacity = 0.75 * jitter;
+              this.bloom404CoreMat.opacity = 0.82 * jitter;
+            } else if (!REDUCED_MOTION) {
+              const pulse = Math.sin(performance.now() * 0.0018) * 0.08;
+              this.bloom404HaloMat.opacity = 0.72 + pulse;
+              this.bloom404CoreMat.opacity = 0.78 + pulse * 0.5;
+            }
+          }
+
+          this.renderer.render(this.scene, this.camera);
+          this.projectCRTScreen();
+        }
+      };
+
+      /* ========================================================================
+       * 7. APPLICATION INITIALIZATION & INPUT BRIDGE
+       * ======================================================================== */
+      function initApp() {
+        const hasWebGL = Workstation3D.init();
+        if (!hasWebGL) {
+          document.body.classList.add('webgl-fallback');
+        }
+
+        RecoveryOS.onPowerChange = (isOn) => {
+          if (hasWebGL) Workstation3D.setMonitorPower(isOn);
+        };
+        RecoveryOS.onTriggerFloppy = () => {
+          if (hasWebGL) {
+            Workstation3D.triggerFloppyInsert();
+          } else {
+            RecoveryOS.showFloppyReading();
+          }
+        };
+        RecoveryOS.onTriggerSmack = () => {
+          if (hasWebGL) Workstation3D.triggerSmackSequence();
+        };
+        RecoveryOS.onTriggerDestroy = () => {
+          if (hasWebGL) Workstation3D.triggerDestroySequence();
+        };
+
+        RecoveryOS.init();
+
+        // Physical Laptop/Desktop Keyboard <-> 3D PC Keyboard + CRT OS Sync
+        window.addEventListener('keydown', (e) => {
+          // Allow standard browser shortcuts (except Ctrl+Alt+B for BIOS)
+          if ((e.ctrlKey || e.metaKey) && !(e.ctrlKey && e.altKey && e.code === 'KeyB')) {
+            return;
+          }
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Backspace'].includes(e.code)) {
+            e.preventDefault();
+          }
+          if (hasWebGL) Workstation3D.keyDown3D(e.code);
+          if (!e.repeat) SoundEngine.playKeyClick();
+          RecoveryOS.handleCommand(e.code, e.ctrlKey, e.altKey, e.key);
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (hasWebGL) Workstation3D.keyUp3D(e.code);
+        });
+
+        // Physical Mouse <-> 3D Mouse Sync
+        window.addEventListener('mousemove', (e) => {
+          if (!hasWebGL) return;
+          const nx = (e.clientX / window.innerWidth) * 2 - 1;
+          const ny = (e.clientY / window.innerHeight) * 2 - 1;
+          Workstation3D.updateMousePosition(nx, ny);
+        });
+
+        window.addEventListener('mousedown', (e) => {
+          if (hasWebGL) Workstation3D.animateMouseClick(e.button);
+        });
+
+        const crtFrame = document.getElementById('crt-screen-frame');
+        if (crtFrame) {
+          crtFrame.addEventListener('wheel', (e) => {
+            if (hasWebGL) Workstation3D.animateMouseWheel(e.deltaY);
+            if (RecoveryOS.state === 'EXPLORER') {
+              e.preventDefault();
+              RecoveryOS.scrollDirectory(e.deltaY);
+            }
+          }, { passive: false });
+        }
+
+        // HUD Buttons
+        document.getElementById('btn-hud-home').addEventListener('click', () => RecoveryOS.goHome());
+        document.getElementById('btn-hud-sound').addEventListener('click', () => SoundEngine.toggle());
+        document.getElementById('btn-hud-power').addEventListener('click', () => RecoveryOS.togglePower());
+        document.getElementById('btn-hud-bios').addEventListener('click', () => RecoveryOS.openBIOS());
+        document.getElementById('btn-hud-floppy').addEventListener('click', () => {
+          if (RecoveryOS.onTriggerFloppy) RecoveryOS.onTriggerFloppy();
+        });
+        document.getElementById('btn-hud-smack').addEventListener('click', () => {
+          if (RecoveryOS.onTriggerSmack) RecoveryOS.onTriggerSmack();
+        });
+        document.getElementById('btn-hud-song').addEventListener('click', () => {
+          if (SoundEngine.realSongPlaying || SoundEngine.songPlaying) {
+            SoundEngine.stopSong();
+            if (RecoveryOS.openFileId === 'song_ykyh' && RecoveryOS.state === 'VIEWER') {
+              RecoveryOS.renderSongPlayer();
+            }
+          } else {
+            RecoveryOS.openSongPlayer();
+          }
+        });
+
+        const songAudioInput = document.getElementById('input-song-audio');
+        if (songAudioInput) {
+          songAudioInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+              SoundEngine.loadLocalAudio(e.target.files[0]);
+              RecoveryOS.state = 'VIEWER';
+              RecoveryOS.openFileId = 'song_ykyh';
+              RecoveryOS.renderSongPlayer();
+              e.target.value = '';
+            }
+          });
+        }
+        document.getElementById('btn-hud-destroy').addEventListener('click', () => {
+          if (RecoveryOS.onTriggerDestroy) RecoveryOS.onTriggerDestroy();
+        });
+
+        document.getElementById('btn-hud-focus').addEventListener('click', () => {
+          if (!hasWebGL) return;
+          Workstation3D.toggleFocusCRT();
+          const btn = document.getElementById('btn-hud-focus');
+          btn.textContent = Workstation3D.isFocusedCRT ? 'ORBIT VIEW' : 'FOCUS CRT';
+        });
+        document.getElementById('btn-hud-reset-cam').addEventListener('click', () => {
+          if (!hasWebGL) return;
+          Workstation3D.applyResponsiveDefaultCamera(false);
+          document.getElementById('btn-hud-focus').textContent = 'FOCUS CRT';
+        });
+
+        if (hasWebGL) {
+          Workstation3D.animate();
+        }
+      }
+
+      // Start animation loop strictly after window load
+      window.onload = initApp;
+    })();
+  </script>
+</body>
+</html>
