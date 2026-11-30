@@ -379,6 +379,10 @@
       white-space: nowrap;
     }
 
+    #btn-hud-home[hidden] {
+      display: none !important;
+    }
+
     .hud-btn:hover,
     .hud-btn:focus-visible {
       border-color: var(--amber-phosphor);
@@ -533,7 +537,7 @@
     </div>
 
     <div class="pointer-events-auto flex items-center gap-2">
-      <button type="button" id="btn-hud-home" class="hud-btn hud-btn-home" aria-label="Return to Homepage">
+      <button type="button" id="btn-hud-home" class="hud-btn hud-btn-home" aria-label="Return to Homepage" hidden>
         <span>[HOME /]</span>
       </button>
       <button type="button" id="btn-hud-sound" class="hud-btn" aria-pressed="false" aria-label="Toggle retro computer sound effects">
@@ -1179,7 +1183,7 @@ HOW TO OPERATE THIS TERMINAL:
   [ENTER]       Open selected item
   [BACKSPACE]   Parent directory
   [ESC]         Close viewer / mini-game
-  [H]           Return directly to Website HOME
+  [H]           Return home after recovery is complete
   [R]           Replay BIOS Boot Sequence
   [CTRL+ALT+B]  Enter Retro Systems CMOS BIOS
 
@@ -1205,7 +1209,7 @@ amber phosphor recovery monitor.
 RECOMMENDATION:
 1. Inspect C:\\RECOVERED\\ using Floppy Disk #404.
 2. Check C:\\LOST_SECTOR.DAT for stray packets.
-3. Press [H] or click [HOME /] to return safely.`
+3. Complete recovery before returning home.`
             },
             transmission: {
               title: 'C:\\DOCS\\TRANSMISSION_002.TXT',
@@ -1270,8 +1274,7 @@ DECRYPTED PAYLOAD: TRANSMISSION #002 VERIFIED
  You booted a 1997 workstation, inserted the
  recovery floppy, and brought the sector back."
 
-Run RETURN_HOME.BAT or press [H] anytime to
-navigate back to the main site root.`
+Complete the owner's note to unlock the way home.`
             },
             recovered_map: {
               title: 'C:\\RECOVERED\\SECTOR_MAP.TXT',
@@ -1357,7 +1360,17 @@ All recoverable blocks have been mounted.`
           if (el) el.textContent = text;
         },
 
+        updateHomeButton() {
+          const button = document.getElementById('btn-hud-home');
+          if (button) button.hidden = !this.recoveryComplete;
+        },
+
         goHome() {
+          if (!this.recoveryComplete) {
+            SoundEngine.playBeep(260, 0.12, 0.05, 'square');
+            this.announce('Home is locked. Restore the missing file and finish the owner note to unlock it.');
+            return;
+          }
           SoundEngine.playBeep(660, 0.08, 0.05);
           this.stopGames();
           document.body.classList.add('minimal-home-open');
@@ -1370,22 +1383,6 @@ All recoverable blocks have been mounted.`
               : 'You stepped away from the recovery console. The red backup disk is still waiting on the desk.';
           }
           this.announce(this.recoveryComplete ? 'The missing path is restored. You are home.' : 'You left the recovery console. The computer is still waiting.');
-          return;
-          // Navigate directly to website root if hosted on a real server,
-          // or cleanly reset to root recovery view if already at '/' or sandboxed.
-          if (window.location.pathname && window.location.pathname !== '/' && !window.location.pathname.endsWith('srcdoc')) {
-            try {
-              window.location.assign('/');
-              return;
-            } catch (e) {}
-          }
-          // In single-file preview / root, navigate to C:\ and confirm HOME action
-          this.stopGames();
-          this.state = 'EXPLORER';
-          this.currentDir = 'C:\\';
-          this.selectedIndex = 0;
-          this.render();
-          this.announce('Navigated to Home directory C:\\');
         },
 
         returnToRecovery() {
@@ -1684,7 +1681,7 @@ All recoverable blocks have been mounted.`
                 </div>
                 <div class="flex items-center gap-1.5">
                   <button type="button" id="crt-btn-recover" class="dos-btn" title="Open the backup directory">BACKUP</button>
-                  <button type="button" id="crt-btn-home" class="dos-btn dos-btn-primary" title="Return to Homepage">HOME [H]</button>
+              ${this.recoveryComplete ? '<button type="button" id="crt-btn-home" class="dos-btn dos-btn-primary" title="Return to Homepage">HOME [H]</button>' : ''}
                 </div>
               </div>
 
@@ -1725,7 +1722,8 @@ All recoverable blocks have been mounted.`
             </div>
           `;
 
-          document.getElementById('crt-btn-home').addEventListener('click', () => this.goHome());
+          const homeButton = document.getElementById('crt-btn-home');
+          if (homeButton) homeButton.addEventListener('click', () => this.goHome());
           document.getElementById('crt-btn-recover').addEventListener('click', () => {
             this.currentDir = 'C:\\BACKUP\\';
             if (FileSystem.floppyInserted) {
@@ -1831,7 +1829,7 @@ All recoverable blocks have been mounted.`
                 <div class="text-xs font-bold">RETRO MEDIA PLAYER // LOCAL AUDIO</div>
                 <div class="flex items-center gap-1.5">
                   <button type="button" id="song-btn-back" class="dos-btn">BACK [ESC]</button>
-                  <button type="button" id="song-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>
+                  ${this.recoveryComplete ? '<button type="button" id="song-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>' : ''}
                 </div>
               </div>
 
@@ -1868,7 +1866,8 @@ All recoverable blocks have been mounted.`
             this.state = 'EXPLORER';
             this.render();
           });
-          document.getElementById('song-btn-home').addEventListener('click', () => this.goHome());
+          const homeButton = document.getElementById('song-btn-home');
+          if (homeButton) homeButton.addEventListener('click', () => this.goHome());
           document.getElementById('crt-song-real').addEventListener('click', () => {
             if (SoundEngine.realSongPlaying) {
               SoundEngine.stopSong();
@@ -1965,7 +1964,7 @@ All recoverable blocks have been mounted.`
                 <div class="text-xs font-bold truncate pr-2">${file.title}</div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button type="button" id="viewer-btn-back" class="dos-btn">BACK [ESC]</button>
-                  <button type="button" id="viewer-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>
+                  ${this.recoveryComplete ? '<button type="button" id="viewer-btn-home" class="dos-btn dos-btn-primary">HOME [H]</button>' : ''}
                 </div>
               </div>
               <div class="crt-scroll flex-1 border border-[#66522C] bg-[#14130F]/85 p-3">
@@ -1982,10 +1981,12 @@ All recoverable blocks have been mounted.`
             this.state = 'EXPLORER';
             this.render();
           });
-          document.getElementById('viewer-btn-home').addEventListener('click', () => this.goHome());
+          const homeButton = document.getElementById('viewer-btn-home');
+          if (homeButton) homeButton.addEventListener('click', () => this.goHome());
           const finishRecoveryButton = document.getElementById('viewer-btn-finish-recovery');
           if (finishRecoveryButton) finishRecoveryButton.addEventListener('click', () => {
             this.recoveryComplete = true;
+            this.updateHomeButton();
             this.showRecoverySuccess();
           });
         },
@@ -2742,8 +2743,15 @@ All recoverable blocks have been mounted.`
         // Draggable coffee mug and pour interaction
         coffeeGroup: null,
         coffeeHomePos: new THREE.Vector3(2.02, 0.02, 1.18),
+        coffeeTargetY: 0.02,
         coffeeState: 'IDLE', // IDLE | DRAGGING | SPILLED
         coffeeTiltTarget: 0,
+        coffeeSurface: null,
+        coffeeStream: null,
+        coffeePourTarget: null,
+        coffeeLastDrop: 0,
+        coffeeDrops: [],
+        coffeeSpills: [],
         coffeeDragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.02),
         coffeeDragOffset: new THREE.Vector3(),
 
@@ -3539,6 +3547,29 @@ All recoverable blocks have been mounted.`
           coffee.rotation.x = -Math.PI / 2;
           coffee.position.y = 0.211;
           mug.add(coffee);
+          this.coffeeSurface = coffee;
+
+          // A narrow, tapered stream and a few reusable droplets make the pour
+          // read as moving liquid instead of a static stain appearing on release.
+          const stream = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.005, 0.016, 1, 10, 1, true),
+            new THREE.MeshStandardMaterial({
+              color: '#54250F', roughness: 0.2, metalness: 0.02,
+              transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+              depthWrite: false
+            })
+          );
+          stream.visible = false;
+          this.scene.add(stream);
+          this.coffeeStream = stream;
+          const dropGeometry = new THREE.SphereGeometry(0.012, 8, 6);
+          const dropMaterial = new THREE.MeshStandardMaterial({ color: '#54250F', roughness: 0.18 });
+          this.coffeeDrops = Array.from({ length: 8 }, () => {
+            const drop = new THREE.Mesh(dropGeometry, dropMaterial);
+            drop.visible = false;
+            this.scene.add(drop);
+            return { mesh: drop, age: 0, life: 0, start: new THREE.Vector3(), velocity: new THREE.Vector3() };
+          });
 
           const handle = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.019, 10, 24), ceramic);
           handle.position.set(0.145, 0.135, 0);
@@ -3563,6 +3594,64 @@ All recoverable blocks have been mounted.`
           }
 
           return null;
+        },
+
+        updateCoffeePour(delta) {
+          const stream = this.coffeeStream;
+          const target = this.coffeeState === 'DRAGGING' ? this.coffeePourTarget : null;
+          const isPouring = !!(
+            stream && target && this.coffeeGroup && this.coffeeGroup.rotation.x > 0.42 &&
+            this.coffeeGroup.position.y >= target.y - 0.015
+          );
+          if (stream) stream.visible = isPouring;
+
+          if (isPouring) {
+            const spout = this.coffeeGroup.localToWorld(new THREE.Vector3(0, 0.232, 0.12));
+            const end = new THREE.Vector3(target.x, target.y + 0.025, target.z);
+            const direction = end.clone().sub(spout);
+            const length = direction.length();
+            if (length > 0.035) {
+              stream.position.copy(spout).add(end).multiplyScalar(0.5);
+              stream.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+              const flowPulse = 0.9 + Math.sin(performance.now() * 0.02) * 0.1;
+              stream.scale.set(flowPulse, length, flowPulse);
+              stream.material.opacity = 0.76 + (flowPulse - 0.9) * 1.2;
+
+              this.coffeeLastDrop += delta;
+              if (this.coffeeLastDrop > 0.095) {
+                this.coffeeLastDrop = 0;
+                const drop = this.coffeeDrops.find((item) => item.age >= item.life);
+                if (drop) {
+                  drop.age = 0;
+                  drop.life = THREE.MathUtils.clamp(Math.sqrt(Math.max(0.02, spout.y - end.y) / 4.9), 0.08, 0.42);
+                  drop.start.copy(spout);
+                  const flight = drop.life;
+                  drop.velocity.set(
+                    (end.x - spout.x) / flight,
+                    (end.y - spout.y + 4.9 * flight * flight) / flight,
+                    (end.z - spout.z) / flight
+                  );
+                  drop.mesh.visible = true;
+                }
+              }
+            }
+          } else {
+            this.coffeeLastDrop = 0;
+          }
+
+          this.coffeeDrops.forEach((drop) => {
+            if (!drop.mesh.visible) return;
+            drop.age += delta;
+            if (drop.age >= drop.life) {
+              drop.mesh.visible = false;
+              return;
+            }
+            const t = drop.age;
+            drop.mesh.position.copy(drop.start).addScaledVector(drop.velocity, t);
+            drop.mesh.position.y -= 4.9 * t * t;
+            const size = 1 - (t / drop.life) * 0.35;
+            drop.mesh.scale.set(size, size * 1.25, size);
+          });
         },
 
         spillCoffee(target) {
@@ -3594,8 +3683,12 @@ All recoverable blocks have been mounted.`
             spill.add(stain);
           });
           this.scene.add(spill);
+          this.coffeeSpills.push(spill);
           this.coffeeState = 'SPILLED';
           this.coffeeTiltTarget = 0.92;
+          this.coffeeTargetY = target.y;
+          this.coffeePourTarget = null;
+          if (this.coffeeStream) this.coffeeStream.visible = false;
 
           const tooltip = document.getElementById('hw-tooltip');
           if (tooltip) {
@@ -3798,6 +3891,15 @@ All recoverable blocks have been mounted.`
           }
           registerPiece(this.mouseGroup, 1.35);
           registerPiece(this.floppyGroup, 1.4);
+          registerPiece(this.coffeeGroup, 1.25);
+
+          // Stop the pour and release any active drag before the mug joins the blast.
+          this.coffeeState = 'DESTROYED';
+          this.coffeePourTarget = null;
+          this.coffeeTiltTarget = 0;
+          this.coffeeTargetY = this.coffeeGroup ? this.coffeeGroup.position.y : this.coffeeHomePos.y;
+          if (this.coffeeStream) this.coffeeStream.visible = false;
+          this.coffeeDrops.forEach((drop) => { drop.mesh.visible = false; });
 
           // Spawn 130 glowing amber/orange/red spark & debris particles
           const sparkGeo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
@@ -3846,6 +3948,27 @@ All recoverable blocks have been mounted.`
             if (obj.userData.origRot) obj.rotation.copy(obj.userData.origRot);
           });
           this.blastPieces = [];
+
+          // A rebuild also resets the mug and clears old coffee marks.
+          if (this.coffeeGroup) {
+            this.coffeeGroup.position.copy(this.coffeeHomePos);
+            this.coffeeGroup.rotation.set(0, 0, 0);
+          }
+          this.coffeeState = 'IDLE';
+          this.coffeeTiltTarget = 0;
+          this.coffeeTargetY = this.coffeeHomePos.y;
+          this.coffeePourTarget = null;
+          this.coffeeSpills.forEach((spill) => {
+            this.scene.remove(spill);
+            spill.traverse((part) => {
+              if (part.geometry) part.geometry.dispose();
+              if (part.material) {
+                (Array.isArray(part.material) ? part.material : [part.material]).forEach((material) => material.dispose());
+              }
+            });
+          });
+          this.coffeeSpills = [];
+          this.coffeeDrops.forEach((drop) => { drop.mesh.visible = false; drop.age = drop.life; });
 
           // Clean up sparks
           this.blastSparks.forEach((s) => {
@@ -4265,9 +4388,11 @@ All recoverable blocks have been mounted.`
                 }
                 const target = this.getCoffeeSpillTarget(this.coffeeGroup.position);
                 this.coffeeTiltTarget = target ? 0.92 : 0;
+                this.coffeePourTarget = target;
+                this.coffeeTargetY = target ? target.y : this.coffeeHomePos.y;
                 const tooltip = document.getElementById('hw-tooltip');
                 if (tooltip) {
-                  tooltip.textContent = target ? 'Release to pour coffee' : 'Drag over keyboard or PC to pour';
+                  tooltip.textContent = target ? 'Hold to pour coffee; release to spill' : 'Drag over keyboard or PC to pour';
                   tooltip.style.left = `${e.clientX}px`;
                   tooltip.style.top = `${e.clientY}px`;
                   tooltip.style.opacity = '1';
@@ -4334,6 +4459,8 @@ All recoverable blocks have been mounted.`
               } else {
                 this.coffeeState = 'IDLE';
                 this.coffeeTiltTarget = 0;
+                this.coffeePourTarget = null;
+                this.coffeeTargetY = this.coffeeHomePos.y;
               }
               dom.style.cursor = 'grab';
               const tooltip = document.getElementById('hw-tooltip');
@@ -4539,11 +4666,21 @@ All recoverable blocks have been mounted.`
             }
           }
 
-          if (this.coffeeGroup) {
+          if (this.coffeeGroup && !this.isDestroyed) {
             this.coffeeGroup.rotation.x += (this.coffeeTiltTarget - this.coffeeGroup.rotation.x) * 0.18;
+            this.coffeeGroup.position.y += (this.coffeeTargetY - this.coffeeGroup.position.y) * (1 - Math.exp(-10 * delta));
             if (this.coffeeState === 'IDLE') {
               this.coffeeGroup.position.lerp(this.coffeeHomePos, 0.14);
             }
+            if (this.coffeeSurface) {
+              // Counter-rotate the liquid so its surface stays close to level
+              // under gravity while the ceramic cup tips.
+              this.coffeeSurface.rotation.x = -Math.PI / 2 - this.coffeeGroup.rotation.x;
+              this.coffeeSurface.position.y = 0.211 - Math.sin(this.coffeeGroup.rotation.x) * 0.018;
+              const ripple = Math.sin(performance.now() * 0.009) * 0.004;
+              this.coffeeSurface.rotation.z = ripple;
+            }
+            this.updateCoffeePour(delta);
           }
 
           // Subtle HDD activity blink
