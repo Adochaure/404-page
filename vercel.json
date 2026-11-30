@@ -1,9 +1,3 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/:path*",
-      "destination": "/insert_disk_404_3d_retro_computer.html"
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json"
 }

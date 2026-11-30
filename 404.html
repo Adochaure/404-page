@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090d">
+  <title>404 — The Last Backup</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #08090d; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <iframe
+    id="last-backup-experience"
+    title="The Last Backup interactive 404 experience">
+  </iframe>
+  <script>
+    const experience = document.getElementById('last-backup-experience');
+    const requestedUrl = window.location.pathname + window.location.search;
+    experience.src = '/insert_disk_404_3d_retro_computer.html?requested=' + encodeURIComponent(requestedUrl);
+  </script>
+</body>
+</html>
