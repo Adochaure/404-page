@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>404 — INSERT DISK 404 | Retro Recovery Workstation</title>
+  <title>THE LAST BACKUP — INSERT DISK 404</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -449,7 +449,7 @@
 <body>
   <!-- Accessible Screen Reader Announcement -->
   <div class="sr-only" role="status" aria-live="polite" id="sr-announcer">
-    404 File Not Found. Retro Computer Recovery System loaded. Use Arrow keys to navigate, Enter to open, or press H to return Home.
+    The Last Backup. A lost file. One final recovery. Use the arrow keys and Enter to explore the abandoned computer.
   </div>
 
   <!-- Three.js 3D Scene Container -->
@@ -462,7 +462,7 @@
     <div class="w-full max-w-2xl border border-[#695638] bg-[#11100D]/90 p-7 sm:p-10 shadow-2xl">
       <div class="text-[11px] tracking-[0.3em] text-[#A67E3B]">RETRO SYSTEMS // HOME</div>
       <h1 class="mt-5 text-3xl sm:text-5xl font-bold tracking-tight text-[#FFCF7B]">YOU FOUND YOUR WAY HOME.</h1>
-      <p class="mt-4 max-w-xl text-sm leading-7 text-[#B9AD96]">The missing path is restored. The old machine can rest now.</p>
+      <p id="home-page-description" class="mt-4 max-w-xl text-sm leading-7 text-[#B9AD96]">The missing path is restored. The old machine can rest now.</p>
       <div class="mt-8 flex flex-wrap gap-3">
         <a class="dos-btn dos-btn-primary inline-flex items-center" href="/">OPEN WEBSITE HOMEPAGE</a>
         <button type="button" id="btn-back-to-recovery" class="dos-btn">BACK TO THE COMPUTER</button>
@@ -477,7 +477,7 @@
       <span class="inline-block w-2 h-2 rounded-full bg-[#FFCF7B]" id="hud-status-dot"></span>
       <span class="font-semibold tracking-wider text-[#FFCF7B]">HTTP 404</span>
       <span class="text-[#9E9480] hidden sm:inline">|</span>
-      <span class="text-[#C6B99F] hidden sm:inline">INSERT DISK 404 — TRANSMISSION #002</span>
+      <span class="text-[#C6B99F] hidden sm:inline">THE LAST BACKUP — 29 NOV 1997</span>
     </div>
 
     <div class="pointer-events-auto flex items-center gap-2">
@@ -498,9 +498,6 @@
       </button>
       <button type="button" id="btn-hud-reset-cam" class="hud-btn" aria-label="Reset 3D camera angle">
         <span>RESET VIEW</span>
-      </button>
-      <button type="button" id="btn-hud-floppy" class="hud-btn" aria-label="Insert 3.5-inch recovery floppy disk">
-        <span id="floppy-btn-label">INSERT FLOPPY</span>
       </button>
       <button type="button" id="btn-hud-smack" class="hud-btn" aria-label="Trigger screen flicker and smack CRT monitor with POV hand">
         <span>SMACK CRT</span>
@@ -920,7 +917,7 @@
                 { name: 'OLD_PROJECTS', type: 'DIR', size: '<DIR>', status: 'ARCHIVE', path: 'C:\\OLD_PROJECTS\\' },
                 { name: 'PERSONAL', type: 'DIR', size: '<DIR>', status: 'ARCHIVE', path: 'C:\\PERSONAL\\' },
                 { name: 'BACKUP', type: 'DIR', size: '<DIR>', status: this.floppyInserted ? 'UNLOCKED' : 'LOCKED', path: 'C:\\BACKUP\\' },
-                { name: 'MISSING_FILE.DAT', type: 'SECRET', size: '0 B', status: 'LOST', id: 'missing_file' }
+                { name: 'MISSING_FILE.DAT', type: 'SECRET', size: this.floppyInserted ? '1.4 KB' : '0 B', status: this.floppyInserted ? 'RESTORED' : 'LOST', id: 'missing_file' }
               ];
 
             case 'C:\\OLD_PROJECTS\\':
@@ -1104,6 +1101,9 @@ I think the machine knows when I am here.`
 It is only trying to remember.`
             }
           };
+          if (id === 'missing_file' && this.floppyInserted) {
+            storyFiles.missing_file.body = `FILE STATUS: RESTORED\nSOURCE: A:\\HOME.SYS\nCHECKSUM: VALID\n\nThe missing file has returned.\nThe way home is open.`;
+          }
           if (storyFiles[id]) return storyFiles[id];
 
           const files = {
@@ -1309,7 +1309,13 @@ All recoverable blocks have been mounted.`
           document.body.classList.add('minimal-home-open');
           const homePage = document.getElementById('minimal-home');
           if (homePage) homePage.setAttribute('aria-hidden', 'false');
-          this.announce('The missing path is restored. You are home.');
+          const homeDescription = document.getElementById('home-page-description');
+          if (homeDescription) {
+            homeDescription.textContent = this.recoveryComplete
+              ? 'The missing path is restored. The old machine can rest now.'
+              : 'You stepped away from the recovery console. The red backup disk is still waiting on the desk.';
+          }
+          this.announce(this.recoveryComplete ? 'The missing path is restored. You are home.' : 'You left the recovery console. The computer is still waiting.');
           return;
           // Navigate directly to website root if hosted on a real server,
           // or cleanly reset to root recovery view if already at '/' or sandboxed.
@@ -1516,8 +1522,6 @@ All recoverable blocks have been mounted.`
           }, 2200);
           setTimeout(() => {
             FileSystem.floppyInserted = true;
-            const btnLbl = document.getElementById('floppy-btn-label');
-            if (btnLbl) btnLbl.textContent = 'DISK MOUNTED';
             this.state = 'EXPLORER';
             this.currentDir = 'C:\\BACKUP\\';
             this.selectedIndex = 1;
@@ -1580,7 +1584,7 @@ All recoverable blocks have been mounted.`
         },
 
         render() {
-          if (this.state === 'OFF' || this.state === 'BOOTING' || this.state === 'FLOPPY_READING' || this.state === 'BIOS') {
+          if (this.state === 'OFF' || this.state === 'BOOTING' || this.state === 'FLOPPY_READING' || this.state === 'BIOS' || this.state === 'RECOVERY_SUCCESS') {
             return;
           }
           if (this.state === 'VIEWER') {
@@ -1670,8 +1674,12 @@ All recoverable blocks have been mounted.`
           document.getElementById('crt-btn-home').addEventListener('click', () => this.goHome());
           document.getElementById('crt-btn-recover').addEventListener('click', () => {
             this.currentDir = 'C:\\BACKUP\\';
-            this.selectedIndex = FileSystem.floppyInserted ? 1 : 1;
-            this.render();
+            if (FileSystem.floppyInserted) {
+              this.selectedIndex = 1;
+              this.render();
+            } else {
+              this.showBackupLocked();
+            }
           });
 
           const rowEls = container.querySelectorAll('.dos-row');
@@ -1892,6 +1900,10 @@ All recoverable blocks have been mounted.`
             innerHtml = `<pre class="whitespace-pre-wrap text-xs leading-relaxed font-mono text-[#FFCF7B]">${file.body}</pre>`;
           }
 
+          if (this.openFileId === 'owner_note') {
+            innerHtml += '<button type="button" id="viewer-btn-finish-recovery" class="dos-btn dos-btn-primary mt-5">CONTINUE</button>';
+          }
+
           const container = document.getElementById('crt-content');
           container.innerHTML = `
             <div class="flex flex-col h-full">
@@ -1917,6 +1929,11 @@ All recoverable blocks have been mounted.`
             this.render();
           });
           document.getElementById('viewer-btn-home').addEventListener('click', () => this.goHome());
+          const finishRecoveryButton = document.getElementById('viewer-btn-finish-recovery');
+          if (finishRecoveryButton) finishRecoveryButton.addEventListener('click', () => {
+            this.recoveryComplete = true;
+            this.showRecoverySuccess();
+          });
         },
 
         /* --- PLAYABLE RETRO MINI-GAMES --- */
@@ -2155,7 +2172,14 @@ All recoverable blocks have been mounted.`
             return true;
           }
           if (cmd === 'RECOVER' || cmd === 'FLOPPY' || cmd === 'A:') {
-            if (this.onTriggerFloppy) this.onTriggerFloppy();
+            if (!FileSystem.floppyInserted) {
+              this.showBackupLocked();
+            } else {
+              this.currentDir = 'C:\\BACKUP\\';
+              this.selectedIndex = 1;
+              this.state = 'EXPLORER';
+              this.render();
+            }
             return true;
           }
           if (cmd === 'SMACK' || cmd === 'HIT' || cmd === 'FIX') {
@@ -3552,7 +3576,7 @@ All recoverable blocks have been mounted.`
           const shell = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.022, 0.38), shellMat);
           shell.castShadow = true;
           shell.receiveShadow = true;
-          shell.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          shell.userData = { action: 'floppy', label: 'LAST BACKUP — drag the red disk into Drive A:' };
           floppy.add(shell);
           this.interactiveMeshes.push(shell);
 
@@ -3560,7 +3584,7 @@ All recoverable blocks have been mounted.`
           const shutterMat = new THREE.MeshStandardMaterial({ color: '#C2C0B8', roughness: 0.25, metalness: 0.85 });
           const shutter = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.12), shutterMat);
           shutter.position.set(0.02, 0.001, -0.13);
-          shutter.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          shutter.userData = { action: 'floppy', label: 'LAST BACKUP — drag the red disk into Drive A:' };
           floppy.add(shutter);
           this.interactiveMeshes.push(shutter);
 
@@ -3572,7 +3596,7 @@ All recoverable blocks have been mounted.`
           const label = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.21), labelMat);
           label.rotation.x = -Math.PI / 2;
           label.position.set(0, 0.012, 0.06);
-          label.userData = { action: 'floppy', label: 'Floppy Disk #404 — Drag to Drive A: or Click' };
+          label.userData = { action: 'floppy', label: 'LAST BACKUP — drag the red disk into Drive A:' };
           floppy.add(label);
           this.interactiveMeshes.push(label);
 
@@ -4157,8 +4181,9 @@ All recoverable blocks have been mounted.`
         },
 
         triggerFloppyInsert() {
-          if (this.floppyState === 'INSERTING' || this.floppyState === 'INSERTED') {
-            RecoveryOS.currentDir = 'C:\\RECOVERED\\';
+          if (this.floppyState === 'INSERTING' || (this.floppyState === 'INSERTED' && !FileSystem.floppyInserted)) return;
+          if (FileSystem.floppyInserted) {
+            RecoveryOS.currentDir = 'C:\\BACKUP\\';
             RecoveryOS.state = 'EXPLORER';
             RecoveryOS.render();
             return;
@@ -4680,12 +4705,10 @@ All recoverable blocks have been mounted.`
 
         // HUD Buttons
         document.getElementById('btn-hud-home').addEventListener('click', () => RecoveryOS.goHome());
+        document.getElementById('btn-back-to-recovery').addEventListener('click', () => RecoveryOS.returnToRecovery());
         document.getElementById('btn-hud-sound').addEventListener('click', () => SoundEngine.toggle());
         document.getElementById('btn-hud-power').addEventListener('click', () => RecoveryOS.togglePower());
         document.getElementById('btn-hud-bios').addEventListener('click', () => RecoveryOS.openBIOS());
-        document.getElementById('btn-hud-floppy').addEventListener('click', () => {
-          if (RecoveryOS.onTriggerFloppy) RecoveryOS.onTriggerFloppy();
-        });
         document.getElementById('btn-hud-smack').addEventListener('click', () => {
           if (RecoveryOS.onTriggerSmack) RecoveryOS.onTriggerSmack();
         });
